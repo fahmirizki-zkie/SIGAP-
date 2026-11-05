@@ -1,0 +1,14 @@
+{
+  "name": "sigap-frontend",
+  "version": "1.1.0",
+  "type": "module",
+  "description": "Frontend SIGAP: Sistem Deteksi Data Ganda dan Verifikasi Kelayakan Penerima Bantuan Sosial Berbasis AI",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node tests/sigap-frontend-test.js && node tests/audit-imports.mjs && node tests/test-http-serving.mjs",
+    "serve:php": "php -S localhost:8000 server.php"
+  },
+  "author": "Kelompok 8 - C2, D4 Teknik Informatika, Fakultas Vokasi, Universitas Airlangga",
+  "license": "MIT"
+}
