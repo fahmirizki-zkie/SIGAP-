@@ -1,0 +1,7 @@
+nik,nama,alamat,rt,rw,no_kk,pendapatan_bulanan,jumlah_tanggungan,kondisi_rumah,sumber_data
+3578211408860031,Rina Kusumawati,Jl. Cempaka No. 18 RT 01 RW 02,01,02,3578210101860031,600000,4,tidak_permanen,Ketua RT 01
+3578211408860031,R. Kusumawati,Jalan Cempaka 18 RT 1 RW 2,01,02,3578210101860031,650000,4,tidak_permanen,Pengurus RW 02
+3578211509,Dedi Kurniawan,Jl. Teratai No. 3 RT 03 RW 01,03,01,,800000,2,semi_permanen,Relawan RT 03
+3578211610790034,Budi Hartono,Perum Elit Blok A-1 RT 02 RW 05,02,05,3578210404790034,6500000,1,permanen,Pengurus RW 05
+3578211711900035,,Jl. Kosong Tanpa Nama RT 01 RW 01,01,01,3578210505900035,500000,3,tidak_permanen,Ketua RT 01
+3578211812870036,=CMD("test") & <b>Aman</b>,Jl. Flamboyan No. 8 RT 04 RW 02,04,02,3578210606870036,750000,3,semi_permanen,Uji Keamanan OWASP
