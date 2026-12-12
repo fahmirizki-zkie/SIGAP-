@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.local
+.vercel/
+Video/
+srs/
+*.pdf
+*Build a High-Converting Logistics*.jpg
