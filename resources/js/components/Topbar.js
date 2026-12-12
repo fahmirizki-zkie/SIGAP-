@@ -1,6 +1,6 @@
 /**
  * Topbar Component
- * Menampilkan breadcrumb, nama halaman, info operator, dan tombol logout
+ * Menampilkan breadcrumb, nama halaman, info operator, tombol reset simulasi, dan logout
  * Sesuai SRS 8.2
  */
 
@@ -17,80 +17,143 @@ export class Topbar {
       village: 'Desa Sukamaju'
     };
 
-    const breadcrumbsHtml = breadcrumbs.map((crumb, idx) => {
-      const isLast = idx === breadcrumbs.length - 1;
-      if (isLast) {
-        return `<span style="color: #0f172a; font-weight: 600;">${crumb.label}</span>`;
-      }
-      return `
-        <a href="#${crumb.path}" style="color: #64748b; text-decoration: none;">${crumb.label}</a>
-        <span style="color: #cbd5e1; margin: 0 4px;">/</span>
-      `;
-    }).join('');
+    const breadcrumbsHtml = breadcrumbs
+      .map((crumb, idx) => {
+        const isLast = idx === breadcrumbs.length - 1;
+        if (isLast) {
+          return `<span class="app-crumb-current">${crumb.label}</span>`;
+        }
+        return `
+          <a href="#${crumb.path}" class="app-crumb-link">${crumb.label}</a>
+          <span class="app-crumb-sep" aria-hidden="true">/</span>
+        `;
+      })
+      .join('');
 
     return `
-      <header style="background: #ffffff; border-bottom: 1px solid #e2e8f0; height: 68px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 90;">
+      <header class="app-topbar">
         <!-- Left: Page Title & Breadcrumb -->
-        <div>
-          <div style="font-size: 11.5px; color: #64748b; display: flex; align-items: center; margin-bottom: 2px;">
-            ${breadcrumbsHtml}
-          </div>
-          <h1 style="font-size: 19px; font-weight: 700; color: #0f172a; line-height: 1.2;">${pageTitle}</h1>
+        <div class="app-topbar-left">
+          <div class="app-breadcrumbs">${breadcrumbsHtml}</div>
+          <h1 class="app-page-title">${pageTitle}</h1>
         </div>
 
         <!-- Right: Actions & Operator Profile -->
-        <div style="display: flex; align-items: center; gap: 16px;">
-          <!-- Reset Simulation Button -->
-          <button id="btn-topbar-reset" title="Kembalikan dummy data ke kondisi awal" style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; color: #64748b; cursor: pointer; transition: all 0.15s ease;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
-            Reset Simulasi
+        <div class="app-topbar-right">
+          <button id="btn-topbar-reset" type="button" class="app-reset-btn" title="Kembalikan dummy data ke kondisi awal">
+            <iconify-icon icon="solar:refresh-circle-bold-duotone" width="17" height="17" aria-hidden="true"></iconify-icon>
+            <span>Reset Simulasi</span>
           </button>
 
-          <div style="height: 24px; width: 1px; background: #e2e8f0;"></div>
+          <div class="app-topbar-divider" aria-hidden="true"></div>
 
           <!-- Operator Profile -->
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <!-- Avatar Initial -->
-            <div style="width: 38px; height: 38px; border-radius: 50%; background: #0f172a; color: #f59e0b; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; border: 2px solid #e2e8f0;">
-              AF
-            </div>
-            <div style="line-height: 1.3;">
-              <div style="font-size: 13.5px; font-weight: 700; color: #0f172a;">${user.name}</div>
-              <div style="font-size: 11px; color: #64748b; font-family: monospace;">NIP: ${user.nip}</div>
+          <div class="app-operator-chip">
+            <img
+              src="./resources/img/operator-micah.svg"
+              alt="Avatar operator ${user.name}"
+              width="38"
+              height="38"
+              class="app-operator-avatar"
+            />
+            <div class="app-operator-meta">
+              <strong>${user.name}</strong>
+              <span>NIP: ${user.nip}</span>
             </div>
           </div>
 
           <!-- Logout Button -->
-          <button id="btn-topbar-logout" title="Keluar dari sistem" style="background: none; border: 1px solid #e2e8f0; border-radius: 8px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; color: #ef4444; cursor: pointer; transition: background 0.15s ease;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          <button id="btn-topbar-logout" type="button" class="app-logout-btn" title="Keluar dari sistem" aria-label="Keluar dari sistem">
+            <iconify-icon icon="solar:logout-2-bold-duotone" width="20" height="20" aria-hidden="true"></iconify-icon>
           </button>
         </div>
       </header>
     `;
   }
 
+  static openConfirmDialog({ title, message, confirmLabel, tone = 'danger', icon, onConfirm }) {
+    const existing = document.getElementById('sigap-confirm-modal');
+    if (existing) existing.remove();
+
+    const isDanger = tone === 'danger';
+    const iconBg = isDanger ? '#fef2f2' : '#eff6ff';
+    const iconColor = isDanger ? '#dc2626' : '#1554c0';
+    const btnBg = isDanger ? '#dc2626' : '#1554c0';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'sigap-confirm-modal';
+    overlay.className = 'vt-modal-backdrop';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+      <div class="vt-modal-card" style="max-width: 410px; padding: 26px 26px 22px;">
+        <div style="display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px;">
+          <div style="width: 46px; height: 46px; border-radius: 14px; background: ${iconBg}; color: ${iconColor}; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <iconify-icon icon="${icon}" width="24" height="24" aria-hidden="true"></iconify-icon>
+          </div>
+          <div>
+            <h3 style="font-size: 17px; font-weight: 800; color: #111827; margin-bottom: 5px; line-height: 1.25;">${title}</h3>
+            <p style="font-size: 13px; color: #4b5563; line-height: 1.5; margin: 0;">${message}</p>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" id="sigap-confirm-cancel" class="vt-btn-sec">Batal</button>
+          <button type="button" id="sigap-confirm-ok" class="vt-btn-pri" style="background: ${btnBg};">${confirmLabel}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const close = () => {
+      overlay.remove();
+      window.removeEventListener('keydown', onKey);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('#sigap-confirm-cancel').addEventListener('click', close);
+    overlay.querySelector('#sigap-confirm-ok').addEventListener('click', () => {
+      close();
+      onConfirm();
+    });
+  }
+
   static attachEvents() {
     const btnLogout = document.getElementById('btn-topbar-logout');
     if (btnLogout) {
       btnLogout.addEventListener('click', () => {
-        if (confirm('Apakah Anda yakin ingin keluar dari SIGAP?')) {
-          MockAuthService.logout();
-          Toast.info('Anda telah berhasil keluar dari akun.');
-          window.location.hash = '#/login';
-        }
+        this.openConfirmDialog({
+          title: 'Keluar dari SIGAP?',
+          message: 'Sesi operator Anda akan diakhiri. Anda perlu masuk kembali dengan NIP dan kata sandi untuk mengakses dashboard.',
+          confirmLabel: 'Ya, Keluar',
+          tone: 'danger',
+          icon: 'solar:logout-2-bold-duotone',
+          onConfirm: () => {
+            MockAuthService.logout();
+            Toast.info('Anda telah berhasil keluar dari akun.');
+            window.location.hash = '#/login';
+          }
+        });
       });
     }
 
     const btnReset = document.getElementById('btn-topbar-reset');
     if (btnReset) {
       btnReset.addEventListener('click', () => {
-        if (confirm('Reset seluruh mock data kembali ke kondisi default awal?')) {
-          MockApplicantService.resetToDefault();
-          Toast.success('Seluruh data simulasi berhasil direset ke status awal.');
-          window.location.reload();
-        }
+        this.openConfirmDialog({
+          title: 'Reset Data Simulasi?',
+          message: 'Seluruh data simulasi lokal akan dikembalikan ke kondisi awal default.',
+          confirmLabel: 'Ya, Reset',
+          tone: 'cobalt',
+          icon: 'solar:refresh-circle-bold-duotone',
+          onConfirm: () => {
+            MockApplicantService.resetToDefault();
+            Toast.success('Seluruh data simulasi berhasil direset ke status awal.');
+            window.location.reload();
+          }
+        });
       });
     }
   }
 }
-

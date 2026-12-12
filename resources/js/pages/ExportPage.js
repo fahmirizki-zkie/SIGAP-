@@ -20,148 +20,170 @@ export class ExportPage {
 
     const rowsHtml = exportData.map((item, idx) => `
       <tr>
-        <td style="text-align: center; color: #64748b; font-size: 12px;">${idx + 1}</td>
-        <td style="font-family: monospace; font-size: 13px; font-weight: 600;">
-          ${MockApplicantService.maskNik(item.nik)}
+        <td class="ap-col-no">${idx + 1}</td>
+        <td>
+          <div class="dash-person-name">${item.nama}</div>
+          <div class="dash-nik-mono">${MockApplicantService.maskNik(item.nik)}</div>
         </td>
-        <td style="font-weight: 700; color: #0f172a;">${item.nama}</td>
-        <td style="font-size: 13px; color: #334155;">${item.alamat}</td>
-        <td style="font-size: 12.5px; font-weight: 600; color: #475569;">RT ${item.rt} / RW ${item.rw}</td>
-        <td style="text-align: right; font-weight: 600; color: #0f172a;">
-          ${MockApplicantService.formatRupiah(item.pendapatan_bulanan)}
+        <td>
+          <div class="ap-address">${item.alamat}</div>
+          <span class="ap-rtrw-chip">RT ${item.rt} / RW ${item.rw}</span>
         </td>
-        <td style="text-align: center; font-size: 13px;">${item.jumlah_tanggungan} Jiwa</td>
-        <td style="text-align: center;">${ScoreIndicator.renderPill(item.eligibility_score)}</td>
-        <td>${StatusBadge.renderStatus(item.status)}</td>
+        <td>
+          <div class="ap-income">${MockApplicantService.formatRupiah(item.pendapatan_bulanan)}</div>
+          <div class="ap-econ-meta"><span>${item.jumlah_tanggungan} Jiwa Tanggungan</span></div>
+        </td>
+        <td>
+          <div class="ap-score-status">
+            ${ScoreIndicator.renderPill(item.eligibility_score)}
+            ${StatusBadge.renderStatus(item.status)}
+          </div>
+        </td>
       </tr>
     `).join('');
 
     return `
-      <!-- Warning if unverified flagged records still exist (Non-blocking) -->
+      <!-- Non-blocking Flagged Warning / All-Clear Strip -->
       ${pendingFlaggedCount > 0 ? `
-        <div class="hitl-banner hitl-banner-warning" style="margin-bottom: 24px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" style="flex-shrink:0;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-          <div style="flex: 1;">
-            <strong>Peringatan Verifikasi Belum Tuntas:</strong> Masih terdapat <strong>${pendingFlaggedCount} calon penerima</strong> berstatus <em>Perlu Ditinjau (Flagged)</em> yang belum diselesaikan oleh petugas. Data tersebut otomatis tidak diikutsertakan dalam ekspor sampai diverifikasi.
+        <section class="ex-notice ex-notice-warn" aria-label="Peringatan data belum diverifikasi">
+          <div class="ex-notice-left">
+            <div class="vr-notice-icon" aria-hidden="true">
+              <iconify-icon icon="solar:danger-triangle-bold-duotone" width="20" height="20"></iconify-icon>
+            </div>
+            <div>
+              <strong>Peringatan Verifikasi Belum Tuntas:</strong> Masih terdapat <strong>${pendingFlaggedCount} calon penerima</strong> berstatus <em>Flagged</em>. Data tersebut otomatis dikecualikan dari berkas ekspor sampai diverifikasi.
+            </div>
           </div>
-          <a href="#/verification" class="btn btn-outline btn-sm" style="background: white; flex-shrink: 0;">
-            Selesaikan Verifikasi &rarr;
+          <a href="#/verification" class="ref-seg-btn ref-seg-sm ex-notice-cta">
+            <span>Selesaikan Verifikasi</span>
+            <iconify-icon icon="solar:arrow-right-linear" width="15" height="15" aria-hidden="true"></iconify-icon>
           </a>
-        </div>
+        </section>
       ` : `
-        <div class="hitl-banner" style="background: #f0fdf4; border-color: #bbf7d0; color: #166534; margin-bottom: 24px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-          <div>
-            <strong>Integritas Data Sempurna:</strong> Seluruh usulan calon penerima telah diverifikasi. Tidak ada anomali atau data ganda yang tersisa.
+        <section class="ex-notice ex-notice-ok" aria-label="Status integritas data">
+          <div class="ex-notice-left">
+            <div class="ex-ok-icon" aria-hidden="true">
+              <iconify-icon icon="solar:verified-check-bold-duotone" width="20" height="20"></iconify-icon>
+            </div>
+            <div>
+              <strong>Integritas Data Sempurna:</strong> Seluruh usulan calon penerima telah diverifikasi tanpa anomali atau data ganda yang tersisa.
+            </div>
           </div>
-        </div>
+        </section>
       `}
 
-      <!-- Export Configuration Cards -->
-      <div class="card" style="margin-bottom: 24px;">
+      <!-- Export Configuration Card -->
+      <div class="card ex-config-card">
         <div class="card-header">
           <div class="card-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-            Konfigurasi Ekspor Hasil Rekomendasi Bantuan Sosial
+            <iconify-icon icon="solar:document-text-bold-duotone" width="20" height="20" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+            Konfigurasi Ekspor Hasil Rekomendasi
           </div>
-          <span class="badge badge-info">Siap Ekspor: ${exportData.length} Jiwa</span>
+          <span class="cw-chip">Siap Ekspor: ${exportData.length} Jiwa</span>
         </div>
+
         <div class="card-body">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 20px;">
-            <!-- Format Choice -->
-            <div>
-              <label class="form-label">Pilihan Format Dokumen <span style="color:#ef4444;">*</span></label>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px;">
-                <label style="border: 2px solid ${this.exportFormat === 'pdf' ? '#2563eb' : '#e2e8f0'}; background: ${this.exportFormat === 'pdf' ? '#eff6ff' : '#ffffff'}; padding: 14px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.15s ease;">
-                  <input type="radio" name="export-format" value="pdf" ${this.exportFormat === 'pdf' ? 'checked' : ''} style="accent-color: #2563eb;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 14px; color: #0f172a;">PDF Resmi (Berita Acara)</div>
-                    <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Kop desa resmi, tanda tangan, NIK ter-masking</div>
+          <div class="ex-options-grid">
+            <!-- Group 1: Format Choice -->
+            <div class="ex-group">
+              <div class="ex-group-label">Pilihan Format Dokumen <span style="color: #dc2626;">*</span></div>
+              <div class="ex-radio-pair">
+                <label class="ex-radio-card ${this.exportFormat === 'pdf' ? 'is-selected' : ''}">
+                  <input type="radio" name="export-format" value="pdf" ${this.exportFormat === 'pdf' ? 'checked' : ''}>
+                  <span class="ex-radio-icon" aria-hidden="true">
+                    <iconify-icon icon="solar:file-text-bold-duotone" width="22" height="22"></iconify-icon>
+                  </span>
+                  <div class="ex-radio-text">
+                    <strong>PDF Resmi (Berita Acara)</strong>
+                    <span>Kop desa resmi, tanda tangan, NIK tersamar (NFR-05)</span>
                   </div>
                 </label>
 
-                <label style="border: 2px solid ${this.exportFormat === 'xlsx' ? '#2563eb' : '#e2e8f0'}; background: ${this.exportFormat === 'xlsx' ? '#eff6ff' : '#ffffff'}; padding: 14px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.15s ease;">
-                  <input type="radio" name="export-format" value="xlsx" ${this.exportFormat === 'xlsx' ? 'checked' : ''} style="accent-color: #2563eb;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 14px; color: #0f172a;">Spreadsheet (XLSX / CSV)</div>
-                    <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Data tabular lengkap untuk olah data instansi</div>
+                <label class="ex-radio-card ${this.exportFormat === 'xlsx' ? 'is-selected' : ''}">
+                  <input type="radio" name="export-format" value="xlsx" ${this.exportFormat === 'xlsx' ? 'checked' : ''}>
+                  <span class="ex-radio-icon" aria-hidden="true">
+                    <iconify-icon icon="solar:document-medicine-bold-duotone" width="22" height="22"></iconify-icon>
+                  </span>
+                  <div class="ex-radio-text">
+                    <strong>Spreadsheet (XLSX / CSV)</strong>
+                    <span>Data tabular lengkap untuk olah data instansi</span>
                   </div>
                 </label>
               </div>
             </div>
 
-            <!-- Scope Choice -->
-            <div>
-              <label class="form-label">Cakupan Data yang Diekspor <span style="color:#ef4444;">*</span></label>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px;">
-                <label style="border: 2px solid ${this.exportScope === 'all_validated' ? '#2563eb' : '#e2e8f0'}; background: ${this.exportScope === 'all_validated' ? '#eff6ff' : '#ffffff'}; padding: 14px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.15s ease;">
-                  <input type="radio" name="export-scope" value="all_validated" ${this.exportScope === 'all_validated' ? 'checked' : ''} style="accent-color: #2563eb;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 13.5px; color: #0f172a;">Semua Data Tervalidasi</div>
-                    <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Clean + Disetujui + Digabung (Primer)</div>
+            <!-- Group 2: Scope Choice -->
+            <div class="ex-group">
+              <div class="ex-group-label">Cakupan Data Ekspor <span style="color: #dc2626;">*</span></div>
+              <div class="ex-radio-pair">
+                <label class="ex-radio-card ${this.exportScope === 'all_validated' ? 'is-selected' : ''}">
+                  <input type="radio" name="export-scope" value="all_validated" ${this.exportScope === 'all_validated' ? 'checked' : ''}>
+                  <span class="ex-radio-icon" aria-hidden="true">
+                    <iconify-icon icon="solar:shield-check-bold-duotone" width="22" height="22"></iconify-icon>
+                  </span>
+                  <div class="ex-radio-text">
+                    <strong>Semua Data Tervalidasi</strong>
+                    <span>Clean + Disetujui + Digabung (data primer)</span>
                   </div>
                 </label>
 
-                <label style="border: 2px solid ${this.exportScope === 'approved_only' ? '#2563eb' : '#e2e8f0'}; background: ${this.exportScope === 'approved_only' ? '#eff6ff' : '#ffffff'}; padding: 14px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.15s ease;">
-                  <input type="radio" name="export-scope" value="approved_only" ${this.exportScope === 'approved_only' ? 'checked' : ''} style="accent-color: #2563eb;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 13.5px; color: #0f172a;">Hanya Data Disetujui</div>
-                    <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Eksklusif hasil tinjauan persetujuan petugas</div>
+                <label class="ex-radio-card ${this.exportScope === 'approved_only' ? 'is-selected' : ''}">
+                  <input type="radio" name="export-scope" value="approved_only" ${this.exportScope === 'approved_only' ? 'checked' : ''}>
+                  <span class="ex-radio-icon" aria-hidden="true">
+                    <iconify-icon icon="solar:check-circle-bold-duotone" width="22" height="22"></iconify-icon>
+                  </span>
+                  <div class="ex-radio-text">
+                    <strong>Hanya Data Disetujui</strong>
+                    <span>Eksklusif hasil tinjauan persetujuan operator</span>
                   </div>
                 </label>
               </div>
             </div>
           </div>
 
-          <!-- Download Action Button -->
-          <div style="display: flex; justify-content: flex-end; align-items: center; gap: 14px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-            <div style="font-size: 12px; color: #64748b;">
-              Siap memproses berkas <strong>${this.exportFormat.toUpperCase()}</strong> berisi <strong>${exportData.length} baris</strong>
+          <!-- Download Action Footer -->
+          <div class="ex-action-bar">
+            <div class="ex-action-meta">
+              Berkas <strong>${this.exportFormat.toUpperCase()}</strong> akan memuat <strong>${exportData.length} baris</strong> sah (data <em>deleted</em> &amp; <em>merged</em> sekunder otomatis dikecualikan).
             </div>
-            <button id="btn-trigger-download" class="btn btn-primary btn-lg">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              ${this.exportFormat === 'pdf' ? 'Buka & Cetak Dokumen PDF Resmi' : 'Unduh Berkas Spreadsheet (XLSX)'}
+            <button id="btn-trigger-download" type="button" class="ref-seg-btn is-primary">
+              <iconify-icon icon="solar:download-minimalistic-bold-duotone" width="18" height="18" aria-hidden="true"></iconify-icon>
+              <span>${this.exportFormat === 'pdf' ? 'Buka & Cetak Dokumen PDF Resmi' : 'Unduh Berkas Spreadsheet (XLSX)'}</span>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Preview Table Card -->
-      <div class="card">
+      <!-- 5-Column Zero-Horizontal-Scroll Preview Table -->
+      <div class="card ex-preview-card">
         <div class="card-header">
           <div class="card-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-            Pratinjau Data yang Akan Masuk Berkas Ekspor (${exportData.length} Record)
+            <iconify-icon icon="solar:eye-bold-duotone" width="20" height="20" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+            Pratinjau Data Berkas Ekspor (${exportData.length} Record)
           </div>
-          <span style="font-size: 11px; color: #64748b; font-family: monospace;">Diurutkan skor kelayakan tertinggi (BR-04)</span>
+          <span class="cw-chip">Urut Skor Tertinggi (BR-04)</span>
         </div>
         <div class="card-body" style="padding: 0;">
-          <div class="table-responsive">
-            <table class="custom-table">
-              <thead>
+          <table class="custom-table dash-queue-table ex-table">
+            <thead>
+              <tr>
+                <th style="width: 54px; text-align: center;">No</th>
+                <th style="width: 24%;">Calon Penerima</th>
+                <th style="width: 28%;">Alamat &amp; Wilayah</th>
+                <th style="width: 22%;">Sosial Ekonomi</th>
+                <th style="width: 20%;">Skor &amp; Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `
                 <tr>
-                  <th style="width: 40px; text-align: center;">No</th>
-                  <th>NIK (Masked)</th>
-                  <th>Nama Lengkap</th>
-                  <th>Alamat Domisili</th>
-                  <th>RT / RW</th>
-                  <th style="text-align: right;">Pendapatan</th>
-                  <th style="text-align: center;">Tanggungan</th>
-                  <th style="text-align: center;">Skor Kelayakan</th>
-                  <th>Status Akhir</th>
+                  <td colspan="5" class="dash-empty-row">
+                    Tidak ada data tervalidasi yang memenuhi kriteria ekspor.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                ${rowsHtml || `
-                  <tr>
-                    <td colspan="9" style="text-align: center; padding: 32px; color: #64748b;">
-                      Tidak ada data tervalidasi yang memenuhi kriteria ekspor.
-                    </td>
-                  </tr>
-                `}
-              </tbody>
-            </table>
-          </div>
+              `}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
@@ -200,4 +222,3 @@ export class ExportPage {
     }
   }
 }
-

@@ -7,6 +7,7 @@
 
 import { MockApplicantService } from '../../../app/MockServices/MockApplicantService.js';
 import { MockVerificationService } from '../../../app/MockServices/MockVerificationService.js';
+import { FuzzyAnalysisEngine } from '../../../app/Services/FuzzyAnalysisEngine.js';
 import { Toast } from './Toast.js';
 
 export class Modals {
@@ -481,16 +482,83 @@ export class Modals {
       actionColor = '#2563eb';
     }
 
+    const esc = FuzzyAnalysisEngine.escapeHtml;
+    const statusLabels = {
+      flagged: 'Perlu Ditinjau',
+      approved: 'Disetujui',
+      clean: 'Tervalidasi (Bersih)',
+      merged: 'Digabung',
+      deleted: 'Dihapus',
+      pending: 'Belum Diverifikasi'
+    };
+    const flagLabels = {
+      NIK_DUPLICATE: 'NIK Identik',
+      DUPLICATE_STRONG: 'Duplikat Kuat',
+      DUPLICATE_POSSIBLE: 'Kemungkinan Duplikat',
+      INCOMPLETE_DATA: 'Data Tidak Lengkap',
+      LOW_SCORE: 'Skor Rendah (< 40)'
+    };
+    const keyLabels = {
+      status: 'Status Data',
+      flag_reasons: 'Penanda Sistem',
+      approved_at: 'Waktu Disetujui',
+      deleted_at: 'Waktu Dihapus',
+      merged_into_id: 'Digabung ke ID',
+      eligibility_score: 'Skor Kelayakan',
+      nama: 'Nama Warga',
+      nik: 'NIK',
+      alamat: 'Alamat',
+      notes: 'Catatan'
+    };
+
+    const formatHumanRows = (obj) => {
+      if (!obj || typeof obj !== 'object') {
+        return '<div style="color:#64748b; font-size:12px;">Tidak ada data.</div>';
+      }
+      const flat = [];
+      const walk = (src, prefix = '') => {
+        Object.entries(src).forEach(([k, v]) => {
+          if (v === null || v === undefined || v === '') return;
+          if (typeof v === 'object' && !Array.isArray(v)) {
+            const groupName = k === 'primary' ? 'Data Utama' : (k === 'mergedRecord' ? 'Data Duplikat' : k);
+            walk(v, `${groupName} · `);
+            return;
+          }
+          const label = prefix + (keyLabels[k] || k.replace(/_/g, ' '));
+          let display = '';
+          if (k === 'status') display = statusLabels[v] || String(v);
+          else if (k === 'flag_reasons' && Array.isArray(v)) {
+            display = v.length ? v.map(f => flagLabels[f] || f).join(', ') : 'Tidak ada penanda';
+          } else if (k === 'nik') {
+            display = MockApplicantService.maskNik(String(v));
+          } else {
+            display = Array.isArray(v) ? v.join(', ') : String(v);
+          }
+          flat.push({ label, display });
+        });
+      };
+      walk(obj);
+      if (flat.length === 0) {
+        return '<div style="color:#64748b; font-size:12px;">Tidak ada perubahan tercatat.</div>';
+      }
+      return flat.map(r => `
+        <div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid rgba(15,23,42,0.06); font-size:12.5px;">
+          <span style="color:#475569;">${esc(r.label)}</span>
+          <strong style="color:#0f172a; text-align:right;">${esc(r.display)}</strong>
+        </div>
+      `).join('');
+    };
+
     overlay.innerHTML = `
-      <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-content" style="max-width: 640px;">
         <div class="modal-header">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <div style="width: 36px; height: 36px; border-radius: 8px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: ${actionColor};">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <div style="width: 36px; height: 36px; border-radius: 10px; background: #eff6ff; display: flex; align-items: center; justify-content: center; color: ${actionColor};">
+              <iconify-icon icon="solar:history-bold-duotone" width="20" height="20" aria-hidden="true"></iconify-icon>
             </div>
             <div>
-              <h3>Detail Audit Trail Verifikasi</h3>
-              <p style="font-size: 12px; color: #64748b;">ID Entri: ${log.id} • ${log.created_at}</p>
+              <h3>Detail Riwayat Verifikasi</h3>
+              <p style="font-size: 12px; color: #64748b;">ID Entri: ${esc(log.id)} · ${esc(log.created_at)}</p>
             </div>
           </div>
           <button id="btn-close-modal" style="background:none; border:none; color:#94a3b8; font-size:20px; cursor:pointer;">&times;</button>
@@ -498,42 +566,50 @@ export class Modals {
 
         <div class="modal-body">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 13px;">
-            <div style="background: #f8fafc; padding: 10px 14px; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <div style="background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
               <div style="font-size: 11px; color: #64748b; font-weight: 600;">PETUGAS OPERATOR</div>
-              <div style="font-weight: 700; color: #0f172a; margin-top: 2px;">${log.operator_name}</div>
-              <div style="font-size: 11px; color: #64748b;">NIP: ${log.user_id}</div>
+              <div style="font-weight: 700; color: #0f172a; margin-top: 2px;">${esc(log.operator_name)}</div>
+              <div style="font-size: 11px; color: #64748b;">NIP: ${esc(log.user_id)}</div>
             </div>
-            <div style="background: #f8fafc; padding: 10px 14px; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <div style="background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
               <div style="font-size: 11px; color: #64748b; font-weight: 600;">TINDAKAN DILAKUKAN</div>
               <div style="font-weight: 700; color: ${actionColor}; margin-top: 2px;">${actionLabel}</div>
-              <div style="font-size: 11px; color: #64748b;">Target: ${log.applicant_name}</div>
+              <div style="font-size: 11px; color: #64748b;">Warga: ${esc(log.applicant_name)}</div>
             </div>
           </div>
 
           <div style="margin-bottom: 16px;">
-            <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px;">Alasan & Catatan:</div>
-            <div style="background: #ffffff; padding: 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px; color: #0f172a; line-height: 1.4;">
-              ${log.reason}
+            <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Alasan &amp; Catatan Operator:</div>
+            <div style="background: #ffffff; padding: 12px 14px; border-radius: 10px; border: 1px solid #e2e8f0; font-size: 13px; color: #0f172a; line-height: 1.5;">
+              ${esc(log.reason)}
             </div>
           </div>
 
-          <div style="margin-bottom: 16px;">
-            <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px;">Snapshot Perubahan Data (Audit Diff):</div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
-              <div>
-                <div style="font-size: 11px; color: #991b1b; font-weight: 600; margin-bottom: 4px;">SEBELUM (Before State):</div>
-                <pre style="background: #fef2f2; border: 1px solid #fecaca; padding: 10px; border-radius: 6px; font-family: monospace; overflow-x: auto; max-height: 150px;">${JSON.stringify(log.before, null, 2)}</pre>
+          <div style="margin-bottom: 12px;">
+            <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 8px;">Ringkasan Perubahan Data:</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 12px 14px; border-radius: 12px;">
+                <div style="font-size: 11px; color: #991b1b; font-weight: 700; margin-bottom: 6px; text-transform: uppercase;">Sebelum Verifikasi</div>
+                ${formatHumanRows(log.before)}
               </div>
-              <div>
-                <div style="font-size: 11px; color: #166534; font-weight: 600; margin-bottom: 4px;">SESUDAH (After State):</div>
-                <pre style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px; border-radius: 6px; font-family: monospace; overflow-x: auto; max-height: 150px;">${JSON.stringify(log.after, null, 2)}</pre>
+              <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 12px 14px; border-radius: 12px;">
+                <div style="font-size: 11px; color: #166534; font-weight: 700; margin-bottom: 6px; text-transform: uppercase;">Sesudah Verifikasi</div>
+                ${formatHumanRows(log.after)}
               </div>
             </div>
           </div>
+
+          <details style="font-size: 11.5px; color: #64748b; margin-top: 8px;">
+            <summary style="cursor: pointer; font-weight: 600;">Lihat data teknis (JSON Audit NFR-06)</summary>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
+              <pre style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; font-family: monospace; overflow-x: auto; max-height: 120px;">${esc(JSON.stringify(log.before, null, 2))}</pre>
+              <pre style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; font-family: monospace; overflow-x: auto; max-height: 120px;">${esc(JSON.stringify(log.after, null, 2))}</pre>
+            </div>
+          </details>
         </div>
 
         <div class="modal-footer">
-          <button id="btn-close-history" class="btn btn-outline">Tutup</button>
+          <button id="btn-close-history" class="ref-seg-btn ref-seg-sm">Tutup</button>
         </div>
       </div>
     `;

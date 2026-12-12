@@ -7,6 +7,7 @@ import { MockAuthService } from '../../app/MockServices/MockAuthService.js';
 import { Sidebar } from './components/Sidebar.js';
 import { Topbar } from './components/Topbar.js';
 
+import { LandingPage } from './pages/LandingPage.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { DashboardPage } from './pages/DashboardPage.js';
 import { UploadPage } from './pages/UploadPage.js';
@@ -24,11 +25,12 @@ export class Router {
   }
 
   static handleRoute() {
-    const rawHash = window.location.hash.slice(1) || '/dashboard';
+    const rawHash = window.location.hash.slice(1) || '/';
     const isAuth = MockAuthService.isAuthenticated();
+    const isPublicLanding = rawHash === '/' || rawHash === '/home';
 
-    // Auth Guard
-    if (!isAuth && rawHash !== '/login') {
+    // Auth Guard: rute terproteksi tetap wajib login
+    if (!isAuth && !isPublicLanding && rawHash !== '/login') {
       window.location.hash = '#/login';
       return;
     }
@@ -40,6 +42,13 @@ export class Router {
 
     const appRoot = document.getElementById('app');
     if (!appRoot) return;
+
+    // Public Landing Route: standalone view tanpa sidebar
+    if (isPublicLanding) {
+      appRoot.innerHTML = LandingPage.render();
+      LandingPage.attachEvents();
+      return;
+    }
 
     // Login Route: standalone view tanpa sidebar
     if (rawHash === '/login') {

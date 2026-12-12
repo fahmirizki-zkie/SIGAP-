@@ -29,9 +29,9 @@ export class ScoreIndicator {
     }
 
     return `
-      <div style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: ${bg}; border: 1px solid ${border};">
-        <span style="font-weight: 700; font-size: 13px; color: ${text}; font-family: monospace;">${s}</span>
-        <span style="font-size: 11px; color: ${text}; font-weight: 600;">/ 100</span>
+      <div style="display: inline-flex; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 8px; background: ${bg}; border: 1px solid ${border}; font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 700; color: ${text};">
+        <span>${s}</span>
+        <span style="opacity: 0.72;">/ 100</span>
       </div>
     `;
   }

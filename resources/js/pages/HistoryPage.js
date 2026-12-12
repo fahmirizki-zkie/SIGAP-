@@ -6,6 +6,7 @@
 
 import { MockVerificationService } from '../../../app/MockServices/MockVerificationService.js';
 import { MockApplicantService } from '../../../app/MockServices/MockApplicantService.js';
+import { FuzzyAnalysisEngine } from '../../../app/Services/FuzzyAnalysisEngine.js';
 import { Modals } from '../components/Modals.js';
 import { EmptyState } from '../components/EmptyState.js';
 
@@ -20,19 +21,29 @@ export class HistoryPage {
     perPage: 10
   };
 
+  static restoreSearchFocus = false;
+
+  static hasActiveFilters() {
+    const f = this.filterState;
+    return f.search.trim() !== '' || f.action !== 'all' || f.startDate !== '';
+  }
+
   static render() {
     const result = MockVerificationService.queryLogs(this.filterState);
     const { data, pagination } = result;
+    const isFiltered = this.hasActiveFilters();
 
     let rowsHtml = '';
     if (data.length === 0) {
       rowsHtml = `
         <tr>
-          <td colspan="7" style="padding: 0;">
+          <td colspan="5" style="padding: 0;">
             ${EmptyState.render({
               title: 'Riwayat Audit Kosong',
               message: 'Belum ada catatan aktivitas verifikasi yang cocok dengan filter yang dipilih.',
-              actionBtn: ''
+              actionBtn: isFiltered
+                ? `<button id="btn-hist-reset-empty" type="button" class="ref-seg-btn ref-seg-sm">Reset Filter</button>`
+                : ''
             })}
           </td>
         </tr>
@@ -47,29 +58,29 @@ export class HistoryPage {
         }
 
         return `
-          <tr class="history-log-row" data-id="${log.id}" style="cursor: pointer;" title="Klik untuk melihat detail perbandingan sebelum/sesudah">
-            <td style="font-size: 12px; color: #64748b; font-family: monospace; white-space: nowrap;">
-              ${log.created_at}
+          <tr class="history-log-row hs-row" data-id="${log.id}" title="Klik untuk melihat detail perbandingan sebelum dan sesudah">
+            <td>
+              <div class="hs-time">${log.created_at}</div>
+              <div class="hs-op-name">${log.operator_name}</div>
+              <div class="hs-op-nip">NIP: ${log.user_id}</div>
             </td>
             <td>
-              <div style="font-weight: 700; color: #0f172a;">${log.operator_name}</div>
-              <div style="font-size: 11px; color: #64748b; font-family: monospace;">NIP: ${log.user_id}</div>
+              <div class="dash-person-name">${log.applicant_name}</div>
+              <div class="dash-nik-mono">${MockApplicantService.maskNik(log.applicant_nik)}</div>
             </td>
             <td>
-              <div style="font-weight: 700; color: #0f172a;">${log.applicant_name}</div>
-              <div style="font-size: 11px; color: #64748b; font-family: monospace;">NIK: ${MockApplicantService.maskNik(log.applicant_nik)}</div>
+              <div class="ap-score-status">
+                ${actionBadge}
+                <span class="badge badge-pending">Status: ${log.after?.status || log.action}</span>
+              </div>
             </td>
-            <td>${actionBadge}</td>
-            <td style="font-size: 12.5px; color: #334155; max-width: 280px;">
-              ${log.reason}
+            <td>
+              <div class="hs-reason">${FuzzyAnalysisEngine.escapeHtml(log.reason)}</div>
             </td>
-            <td style="font-size: 12px; color: #475569;">
-              <span class="badge badge-pending">${log.after?.status || log.action}</span>
-            </td>
-            <td style="text-align: right;">
-              <button class="btn btn-outline btn-sm btn-view-diff" data-id="${log.id}">
-                Audit Diff
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            <td style="text-align: right; white-space: nowrap;">
+              <button type="button" class="dash-row-action btn-view-diff" data-id="${log.id}">
+                <span>Audit Diff</span>
+                <iconify-icon icon="solar:arrow-right-linear" width="15" height="15" aria-hidden="true"></iconify-icon>
               </button>
             </td>
           </tr>
@@ -78,74 +89,91 @@ export class HistoryPage {
     }
 
     return `
-      <!-- Audit Integrity Banner -->
-      <div class="hitl-banner" style="margin-bottom: 20px;">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" style="flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-        <div>
-          <strong>Audit Trail & Akuntabilitas Publik (NFR-06):</strong> Seluruh tindakan manual (Hapus, Gabung, Setujui) yang dilakukan oleh operator tercatat secara permanen dan tidak dapat diubah (immutable). Klik salah satu baris untuk melihat snapshot perubahan data sebelum dan sesudah verifikasi.
+      <!-- Audit Integrity Strip (Read-Only NFR-06) -->
+      <section class="hs-notice" aria-label="Informasi Audit Trail">
+        <div class="hs-notice-icon" aria-hidden="true">
+          <iconify-icon icon="solar:shield-check-bold-duotone" width="20" height="20"></iconify-icon>
         </div>
-      </div>
+        <div class="hs-notice-text">
+          <strong>Audit Trail Permanen (NFR-06 · Read-Only):</strong>
+          Seluruh keputusan manual operator (Hapus, Gabung, Setujui) tercatat permanen dan tidak dapat diubah. Klik baris mana pun untuk membuka snapshot <em>before</em> &amp; <em>after</em>.
+        </div>
+      </section>
 
-      <!-- Filters Card -->
-      <div class="card" style="margin-bottom: 24px;">
-        <div style="padding: 16px 24px; border-bottom: 1px solid #e2e8f0; background: #ffffff;">
-          <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; flex-wrap: wrap;">
-            <!-- Search -->
-            <div style="position: relative;">
-              <span style="position: absolute; left: 12px; top: 11px; color: #94a3b8;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              </span>
-              <input type="text" id="history-search" class="form-input" style="padding-left: 38px;" placeholder="Cari nama warga, NIK, atau catatan alasan verifikasi..." value="${this.filterState.search}">
-            </div>
+      <!-- Main History Card -->
+      <div class="card hs-card">
+        <div class="hs-toolbar">
+          <div class="ap-search-wrap">
+            <iconify-icon icon="solar:magnifer-linear" width="18" height="18" class="ap-search-icon" aria-hidden="true"></iconify-icon>
+            <input
+              type="text"
+              id="history-search"
+              class="ap-search-input"
+              placeholder="Cari nama warga, NIK, atau catatan alasan verifikasi..."
+              value="${this.filterState.search}"
+              aria-label="Cari riwayat verifikasi"
+            >
+          </div>
 
-            <!-- Action Type -->
-            <div>
-              <select id="history-action-filter" class="form-select">
-                <option value="all" ${this.filterState.action === 'all' ? 'selected' : ''}>Semua Jenis Tindakan</option>
-                <option value="approve" ${this.filterState.action === 'approve' ? 'selected' : ''}>Persetujuan Data (Approve)</option>
-                <option value="merge" ${this.filterState.action === 'merge' ? 'selected' : ''}>Penggabungan Data (Merge)</option>
-                <option value="delete" ${this.filterState.action === 'delete' ? 'selected' : ''}>Penghapusan Data (Delete)</option>
-              </select>
-            </div>
+          <div class="hs-filter-controls">
+            <select id="history-action-filter" class="ap-select hs-select" aria-label="Filter jenis tindakan">
+              <option value="all" ${this.filterState.action === 'all' ? 'selected' : ''}>Semua Jenis Tindakan</option>
+              <option value="approve" ${this.filterState.action === 'approve' ? 'selected' : ''}>Persetujuan (Approve)</option>
+              <option value="merge" ${this.filterState.action === 'merge' ? 'selected' : ''}>Penggabungan (Merge)</option>
+              <option value="delete" ${this.filterState.action === 'delete' ? 'selected' : ''}>Penghapusan (Delete)</option>
+            </select>
 
-            <!-- Date range start -->
-            <div>
-              <input type="date" id="history-start-date" class="form-input" value="${this.filterState.startDate}" title="Filter Tanggal">
-            </div>
+            <input
+              type="date"
+              id="history-start-date"
+              class="ap-select hs-date"
+              value="${this.filterState.startDate}"
+              title="Filter Tanggal Mulai"
+              aria-label="Filter tanggal mulai"
+            >
+
+            ${isFiltered ? `
+              <button type="button" id="btn-hist-reset" class="ap-reset-chip hs-reset-btn">
+                <iconify-icon icon="solar:restart-bold-duotone" width="15" height="15" aria-hidden="true"></iconify-icon>
+                <span>Reset</span>
+              </button>
+            ` : ''}
           </div>
         </div>
 
-        <!-- History Table -->
+        <!-- 5-Column Zero-Horizontal-Scroll Audit Table -->
         <div class="card-body" style="padding: 0;">
-          <div class="table-responsive">
-            <table class="custom-table">
-              <thead>
-                <tr>
-                  <th style="width: 150px;">Waktu Verifikasi</th>
-                  <th>Petugas Operator</th>
-                  <th>Calon Penerima</th>
-                  <th>Jenis Tindakan</th>
-                  <th>Alasan & Catatan Pertimbangan</th>
-                  <th>Status Akhir</th>
-                  <th style="text-align: right;">Detail</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rowsHtml}
-              </tbody>
-            </table>
-          </div>
+          <table class="custom-table dash-queue-table hs-table">
+            <thead>
+              <tr>
+                <th style="width: 22%;">Waktu &amp; Operator</th>
+                <th style="width: 21%;">Calon Penerima</th>
+                <th style="width: 18%;">Tindakan &amp; Status</th>
+                <th style="width: 26%;">Alasan &amp; Pertimbangan</th>
+                <th style="width: 13%; text-align: right;">Snapshot</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
         </div>
 
-        <!-- Pagination -->
-        <div style="padding: 14px 24px; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #64748b; background: #fafbfc;">
-          <div>
-            Total <strong>${pagination.total}</strong> entri audit tercatat
+        <!-- Pagination Bar -->
+        <div class="ap-pagination">
+          <div class="ap-page-info">
+            Total <strong>${pagination.total}</strong> entri audit tercatat permanen
           </div>
-          <div style="display: flex; gap: 6px;">
-            <button id="btn-hist-prev" class="btn btn-outline btn-sm" ${pagination.page <= 1 ? 'disabled' : ''}>&larr; Prev</button>
-            <span style="padding: 4px 8px; font-weight: 600; color: #0f172a;">${pagination.page} / ${pagination.totalPages}</span>
-            <button id="btn-hist-next" class="btn btn-outline btn-sm" ${pagination.page >= pagination.totalPages ? 'disabled' : ''}>Next &rarr;</button>
+          <div class="ap-page-controls">
+            <button id="btn-hist-prev" type="button" class="ap-page-btn" ${pagination.page <= 1 ? 'disabled' : ''}>
+              <iconify-icon icon="solar:arrow-left-linear" width="15" height="15" aria-hidden="true"></iconify-icon>
+              <span>Sebelumnya</span>
+            </button>
+            <span class="ap-page-pill">${pagination.page} / ${pagination.totalPages}</span>
+            <button id="btn-hist-next" type="button" class="ap-page-btn" ${pagination.page >= pagination.totalPages ? 'disabled' : ''}>
+              <span>Berikutnya</span>
+              <iconify-icon icon="solar:arrow-right-linear" width="15" height="15" aria-hidden="true"></iconify-icon>
+            </button>
           </div>
         </div>
       </div>
@@ -162,11 +190,21 @@ export class HistoryPage {
     const dateInput = document.getElementById('history-start-date');
     const btnPrev = document.getElementById('btn-hist-prev');
     const btnNext = document.getElementById('btn-hist-next');
+    const btnReset = document.getElementById('btn-hist-reset');
+    const btnResetEmpty = document.getElementById('btn-hist-reset-empty');
 
     if (searchInput) {
+      if (this.restoreSearchFocus) {
+        this.restoreSearchFocus = false;
+        searchInput.focus();
+        const len = searchInput.value.length;
+        searchInput.setSelectionRange(len, len);
+      }
+
       searchInput.addEventListener('input', (e) => {
         this.filterState.search = e.target.value;
         this.filterState.page = 1;
+        this.restoreSearchFocus = true;
         triggerUpdate();
       });
     }
@@ -203,9 +241,25 @@ export class HistoryPage {
       });
     }
 
+    const handleReset = () => {
+      this.filterState = {
+        search: '',
+        action: 'all',
+        operator: 'all',
+        startDate: '',
+        endDate: '',
+        page: 1,
+        perPage: 10
+      };
+      triggerUpdate();
+    };
+
+    if (btnReset) btnReset.addEventListener('click', handleReset);
+    if (btnResetEmpty) btnResetEmpty.addEventListener('click', handleReset);
+
     // Row clicks & diff buttons
     document.querySelectorAll('.history-log-row').forEach(row => {
-      row.addEventListener('click', (e) => {
+      row.addEventListener('click', () => {
         const id = row.getAttribute('data-id');
         const log = MockVerificationService.getLogs().find(l => l.id === id);
         if (log) {
@@ -215,4 +269,3 @@ export class HistoryPage {
     });
   }
 }
-

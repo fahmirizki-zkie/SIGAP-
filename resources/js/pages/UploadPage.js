@@ -5,6 +5,7 @@
  */
 
 import { MockUploadService } from '../../../app/MockServices/MockUploadService.js';
+import { FuzzyAnalysisEngine } from '../../../app/Services/FuzzyAnalysisEngine.js';
 import { Toast } from '../components/Toast.js';
 
 export class UploadPage {
@@ -12,196 +13,210 @@ export class UploadPage {
   static filePreviewData = null;
 
   static render() {
+    const requiredColumns = [
+      { key: 'nik', desc: '16 digit angka teks' },
+      { key: 'nama', desc: 'Maksimal 150 karakter' },
+      { key: 'alamat', desc: 'Teks bebas alamat' },
+      { key: 'rt', desc: 'Nomor RT (angka)' },
+      { key: 'rw', desc: 'Nomor RW (angka)' },
+      { key: 'pendapatan_bulanan', desc: 'Rupiah/bln (>= 0)' },
+      { key: 'jumlah_tanggungan', desc: 'Jumlah jiwa (>= 0)' },
+      { key: 'kondisi_rumah', desc: 'permanen / semi / tidak' }
+    ];
+
+    const optionalColumns = [
+      { key: 'no_kk', desc: '16 digit No. KK' },
+      { key: 'sumber_data', desc: 'Contoh: RT 01 / PKK' }
+    ];
+
+    const reqRows = requiredColumns.map(col => `
+      <li class="up-schema-row">
+        <code class="up-code-req">${col.key}</code>
+        <span class="up-schema-desc">${col.desc}</span>
+      </li>
+    `).join('');
+
+    const optRows = optionalColumns.map(col => `
+      <li class="up-schema-row">
+        <code class="up-code-opt">${col.key}</code>
+        <span class="up-schema-desc">${col.desc}</span>
+      </li>
+    `).join('');
+
     return `
-      <!-- Information Banner -->
-      <div class="hitl-banner" style="margin-bottom: 24px;">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-        <div>
-          <strong>Panduan Unggah Usulan Calon Penerima Bansos:</strong> Pastikan berkas spreadsheet memuat seluruh kolom wajib. Sistem otomatis menormalisasi teks, mendeteksi kemiripan data ganda (fuzzy matching), serta menghitung rekomendasi skor kelayakan (SRS 4.2).
+      <!-- Compact Upload Guide Strip (Consistent with Verification & History) -->
+      <section class="hs-notice" style="justify-content: space-between; flex-wrap: wrap;" aria-label="Panduan unggah berkas">
+        <div class="ex-notice-left">
+          <div class="hs-notice-icon" aria-hidden="true">
+            <iconify-icon icon="solar:cloud-upload-bold-duotone" width="20" height="20"></iconify-icon>
+          </div>
+          <div>
+            <strong>Panduan Unggah (SRS 4.2):</strong> Unggah berkas <code>.CSV</code> atau <code>.XLSX</code> sesuai 8 kolom wajib. Sistem otomatis mendeteksi data ganda dan menghitung skor BR-04.
+          </div>
         </div>
+        <button id="btn-download-template" type="button" class="ref-seg-btn ref-seg-sm ex-notice-cta">
+          <iconify-icon icon="solar:download-minimalistic-bold-duotone" width="16" height="16" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+          <span>Unduh Template CSV</span>
+        </button>
+      </section>
+
+      <!-- 2-Column Equal-Height Bento Layout -->
+      <div class="up-grid">
+        <!-- Left Column: Dropzone, Progress & Summary -->
+        <div class="card up-card up-drop-card">
+          <div class="card-header">
+            <div class="card-title">
+              <iconify-icon icon="solar:cloud-upload-bold-duotone" width="20" height="20" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+              Berkas Spreadsheet Usulan
+            </div>
+            <span class="cw-chip">SRS 4.1 · CSV / XLSX</span>
+          </div>
+
+          <div class="card-body up-drop-body">
+            <!-- Dropzone Area -->
+            <div id="dropzone-area" class="up-dropzone" role="button" tabindex="0" aria-label="Seret dan lepas file CSV atau XLSX ke area ini">
+              <div class="up-drop-circle" aria-hidden="true">
+                <iconify-icon icon="solar:upload-minimalistic-bold-duotone" width="30" height="30"></iconify-icon>
+              </div>
+              <h3 class="up-drop-title">Seret &amp; lepas file usulan ke area ini</h3>
+              <p class="up-drop-sub">
+                Atau pilih berkas dari komputer Anda untuk langsung melihat pratinjau 5 baris pertama.
+              </p>
+              <div class="up-format-pills">
+                <span>.CSV (UTF-8)</span>
+                <span>.XLSX (Sheet 1)</span>
+                <span>Maks. 5 MB / 5.000 baris</span>
+              </div>
+              <button type="button" id="btn-choose-file" class="ref-seg-btn is-primary">
+                <iconify-icon icon="solar:folder-open-bold-duotone" width="17" height="17" aria-hidden="true"></iconify-icon>
+                <span>Pilih File dari Komputer</span>
+              </button>
+              <input type="file" id="file-input" accept=".csv, .xlsx" style="display: none;">
+            </div>
+
+            <!-- Selected File Meta Bar (Hidden initially) -->
+            <div id="selected-file-meta" class="up-file-meta" style="display: none;">
+              <div class="up-file-left">
+                <div class="up-file-icon" aria-hidden="true">
+                  <iconify-icon icon="solar:document-text-bold-duotone" width="22" height="22"></iconify-icon>
+                </div>
+                <div class="up-file-info">
+                  <div id="meta-file-name" class="up-file-name"></div>
+                  <div id="meta-file-size" class="up-file-size"></div>
+                </div>
+              </div>
+              <div class="up-file-actions">
+                <button type="button" id="btn-remove-file" class="up-btn-ghost-danger">Hapus Berkas</button>
+                <button type="button" id="btn-start-upload" class="ref-seg-btn is-primary ref-seg-sm">
+                  <iconify-icon icon="solar:play-bold-duotone" width="15" height="15" aria-hidden="true"></iconify-icon>
+                  <span>Unggah &amp; Analisis</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 2-Stage Progress Container (Hidden initially) -->
+            <div id="upload-progress-container" class="up-progress-box" style="display: none;">
+              <div class="up-progress-head">
+                <span id="progress-stage-text" class="up-progress-stage">Menyiapkan proses unggah...</span>
+                <span id="progress-percent-text" class="up-progress-pct">0%</span>
+              </div>
+              <div class="up-progress-track">
+                <div id="progress-bar-inner" class="up-progress-fill" style="width: 0%;"></div>
+              </div>
+              <p class="up-progress-note">
+                Sistem sedang menjalankan normalisasi kolom, deteksi fuzzy matching, dan skoring kelayakan BR-04.
+              </p>
+            </div>
+
+            <!-- Success Summary Box (Hidden initially) -->
+            <div id="upload-success-summary" class="up-summary-box" style="display: none;">
+              <div class="up-summary-head">
+                <div class="up-summary-icon" aria-hidden="true">
+                  <iconify-icon icon="solar:check-circle-bold-duotone" width="24" height="24"></iconify-icon>
+                </div>
+                <div>
+                  <h4 class="up-summary-title">Unggah &amp; Analisis Selesai</h4>
+                  <p class="up-summary-sub">Dataset berhasil diproses dan masuk ke sistem antrean verifikasi.</p>
+                </div>
+              </div>
+
+              <div class="up-summary-stats">
+                <div class="up-stat-tile">
+                  <span>Total Baris</span>
+                  <strong id="summary-total">5</strong>
+                </div>
+                <div class="up-stat-tile">
+                  <span>Berhasil Impor</span>
+                  <strong id="summary-imported" style="color: #059669;">5</strong>
+                </div>
+                <div class="up-stat-tile">
+                  <span>Data Dilewati</span>
+                  <strong id="summary-skipped" style="color: #6b7280;">0</strong>
+                </div>
+                <div class="up-stat-tile">
+                  <span>Perlu Ditinjau</span>
+                  <strong id="summary-flagged" style="color: #dc2626;">1</strong>
+                </div>
+              </div>
+
+              <div class="up-summary-actions">
+                <a href="#/dashboard" class="ref-seg-btn ref-seg-sm">Menuju Dashboard</a>
+                <a href="#/verification" class="ref-seg-btn is-primary ref-seg-sm">
+                  Mulai Verifikasi Data Flagged
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Compact 2-Column Schema Guidelines (SRS 4.2 & 4.3) -->
+        <aside class="card up-card up-schema-card">
+          <div class="card-header">
+            <div class="card-title">
+              <iconify-icon icon="solar:checklist-bold-duotone" width="20" height="20" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+              Skema Kolom (SRS 4.2)
+            </div>
+            <span class="cw-chip">8 Wajib</span>
+          </div>
+          <div class="card-body up-schema-body">
+            <div>
+              <div class="up-schema-heading">Kolom Wajib Tersedia</div>
+              <ul class="up-schema-grid">
+                ${reqRows}
+              </ul>
+            </div>
+
+            <div>
+              <div class="up-schema-heading">Kolom Opsional</div>
+              <ul class="up-schema-grid">
+                ${optRows}
+              </ul>
+            </div>
+
+            <div class="up-error-note">
+              <iconify-icon icon="solar:danger-triangle-bold-duotone" width="18" height="18" style="color: #d97706; flex-shrink: 0; margin-top: 1px;" aria-hidden="true"></iconify-icon>
+              <p>
+                <strong>Penanganan Kesalahan (SRS 4.3):</strong> Baris dengan NIK tidak 16 digit atau kolom kosong tetap diimpor dengan penanda <code>INCOMPLETE_DATA</code> agar dapat ditinjau operator.
+              </p>
+            </div>
+          </div>
+        </aside>
       </div>
 
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: start;">
-        <!-- Left Column: Upload Area & Preview -->
-        <div>
-          <!-- Drag & Drop Card -->
-          <div class="card" style="margin-bottom: 24px;">
-            <div class="card-header">
-              <div class="card-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                Unggah Berkas Usulan Warga
-              </div>
-              <button id="btn-download-template" class="btn btn-outline btn-sm">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                Unduh Template CSV
-              </button>
-            </div>
-            <div class="card-body">
-              <!-- Dropzone Container -->
-              <div id="dropzone-area" style="border: 2px dashed #cbd5e1; border-radius: 12px; padding: 36px 20px; text-align: center; background: #f8fafc; cursor: pointer; transition: all 0.2s ease;">
-                <div style="width: 52px; height: 52px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                </div>
-                <h4 style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 4px;">Seret & lepas file usulan ke area ini</h4>
-                <p style="font-size: 12.5px; color: #64748b; margin-bottom: 14px;">Mendukung format .CSV (UTF-8) dan .XLSX (Sheet pertama). Maksimal 5 MB / 5.000 baris.</p>
-                <button type="button" id="btn-choose-file" class="btn btn-primary btn-sm">
-                  Pilih File dari Komputer
-                </button>
-                <input type="file" id="file-input" accept=".csv, .xlsx" style="display: none;">
-              </div>
-
-              <!-- Selected File Meta Card (Hidden initially) -->
-              <div id="selected-file-meta" style="display: none; margin-top: 16px; padding: 14px 18px; background: #f1f5f9; border-radius: 8px; border: 1px solid #cbd5e1; align-items: center; justify-content: space-between;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                  <div style="width: 40px; height: 40px; border-radius: 8px; background: #dcfce7; color: #166534; display: flex; align-items: center; justify-content: center;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                  </div>
-                  <div>
-                    <div id="meta-file-name" style="font-weight: 700; font-size: 13.5px; color: #0f172a;"></div>
-                    <div id="meta-file-size" style="font-size: 11.5px; color: #64748b;"></div>
-                  </div>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                  <button id="btn-remove-file" class="btn btn-danger-outline btn-sm">Hapus Berkas</button>
-                  <button id="btn-start-upload" class="btn btn-blue btn-sm">Unggah & Analisis</button>
-                </div>
-              </div>
-
-              <!-- Progress Bar Container (Hidden initially) -->
-              <div id="upload-progress-container" style="display: none; margin-top: 20px; padding: 18px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.02);">
-                <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 8px;">
-                  <span id="progress-stage-text" style="color: #2563eb;">Menyiapkan proses unggah...</span>
-                  <span id="progress-percent-text" style="color: #0f172a; font-family: monospace;">0%</span>
-                </div>
-                <div style="height: 10px; background: #f1f5f9; border-radius: 9999px; overflow: hidden; margin-bottom: 8px;">
-                  <div id="progress-bar-inner" style="height: 100%; width: 0%; background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%); border-radius: 9999px; transition: width 0.1s ease;"></div>
-                </div>
-                <div style="font-size: 11.5px; color: #64748b;">
-                  Sistem sedang menjalankan deteksi fuzzy matching, skoring otomatis, dan pemetaan anomali data ganda.
-                </div>
-              </div>
-
-              <!-- Success Summary Box (Hidden initially) -->
-              <div id="upload-success-summary" style="display: none; margin-top: 20px; padding: 20px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px;">
-                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                  <div style="width: 32px; height: 32px; border-radius: 50%; background: #10b981; color: white; display: flex; align-items: center; justify-content: center;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  </div>
-                  <div>
-                    <h4 style="font-size: 15px; font-weight: 700; color: #065f46;">Unggah & Analisis Selesai!</h4>
-                    <p style="font-size: 12px; color: #047857;">Dataset berhasil diproses dan disimpan ke sistem antrean verifikasi.</p>
-                  </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; text-align: center;">
-                  <div style="background: white; padding: 10px; border-radius: 6px; border: 1px solid #d1fae5;">
-                    <div style="font-size: 11px; color: #64748b;">Total Baris</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #0f172a;" id="summary-total">5</div>
-                  </div>
-                  <div style="background: white; padding: 10px; border-radius: 6px; border: 1px solid #d1fae5;">
-                    <div style="font-size: 11px; color: #64748b;">Berhasil Impor</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #10b981;" id="summary-imported">5</div>
-                  </div>
-                  <div style="background: white; padding: 10px; border-radius: 6px; border: 1px solid #d1fae5;">
-                    <div style="font-size: 11px; color: #64748b;">Data Dilewati</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #64748b;" id="summary-skipped">0</div>
-                  </div>
-                  <div style="background: white; padding: 10px; border-radius: 6px; border: 1px solid #d1fae5;">
-                    <div style="font-size: 11px; color: #64748b;">Perlu Ditinjau</div>
-                    <div style="font-size: 18px; font-weight: 800; color: #ef4444;" id="summary-flagged">1</div>
-                  </div>
-                </div>
-
-                <div style="display: flex; gap: 10px; justify-content: flex-end;">
-                  <a href="#/dashboard" class="btn btn-primary btn-sm">Menuju Dashboard</a>
-                  <a href="#/verification" class="btn btn-danger btn-sm">Mulai Verifikasi Data Flagged</a>
-                </div>
-              </div>
-            </div>
+      <!-- Full-Width 5 Rows Preview Card (Visible when file selected) -->
+      <div id="preview-table-card" class="card up-preview-card" style="display: none;">
+        <div class="card-header">
+          <div class="card-title">
+            <iconify-icon icon="solar:eye-bold-duotone" width="20" height="20" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+            Pratinjau Data (5 Baris Pertama)
           </div>
-
-          <!-- 5 Rows Preview Card (Visible when file selected) -->
-          <div id="preview-table-card" class="card" style="display: none; margin-bottom: 24px;">
-            <div class="card-header">
-              <div class="card-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                Pratinjau Data (5 Baris Pertama)
-              </div>
-              <span id="preview-total-badge" class="badge badge-info">5 Baris Ditemukan</span>
-            </div>
-            <div class="card-body" style="padding: 0;">
-              <div class="table-responsive">
-                <table class="custom-table" id="table-preview-content">
-                  <!-- Generated via JS -->
-                </table>
-              </div>
-            </div>
-          </div>
+          <span id="preview-total-badge" class="cw-chip">5 Baris Ditemukan</span>
         </div>
-
-        <!-- Right Column: Schema Information & Guide -->
-        <div>
-          <!-- Schema Guidelines Card -->
-          <div class="card" style="margin-bottom: 24px;">
-            <div class="card-header">
-              <div class="card-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                Skema Kolom Berkas (SRS 4.2)
-              </div>
-            </div>
-            <div class="card-body" style="font-size: 13px;">
-              <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px;">Kolom Wajib (Harus Tersedia):</div>
-              <ul style="list-style-type: none; padding-left: 0; margin-bottom: 16px;">
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">nik</code>
-                  <span style="color: #64748b; font-size: 11.5px;">16 digit angka teks</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">nama</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Maksimal 150 karakter</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">alamat</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Teks bebas alamat</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">rt</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Nomor RT (angka)</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">rw</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Nomor RW (angka)</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">pendapatan_bulanan</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Rupiah/bln (&gt;= 0)</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">jumlah_tanggungan</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Jumlah jiwa (&gt;= 0)</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #2563eb; font-weight: bold;">kondisi_rumah</code>
-                  <span style="color: #64748b; font-size: 11.5px;">permanen / semi / tidak</span>
-                </li>
-              </ul>
-
-              <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px;">Kolom Opsional:</div>
-              <ul style="list-style-type: none; padding-left: 0; margin-bottom: 16px;">
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #475569;">no_kk</code>
-                  <span style="color: #64748b; font-size: 11.5px;">16 digit No. KK</span>
-                </li>
-                <li style="padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
-                  <code style="color: #475569;">sumber_data</code>
-                  <span style="color: #64748b; font-size: 11.5px;">Contoh: RT 01 / PKK</span>
-                </li>
-              </ul>
-
-              <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 10px; border-radius: 6px; font-size: 11.5px; color: #92400e;">
-                <strong>Penanganan Kesalahan:</strong> Baris yang NIK-nya tidak 16 digit atau data kosong tetap diimpor dengan penanda <code>INCOMPLETE_DATA</code> agar petugas tetap dapat meninjau di lapangan (SRS 4.3).
-              </div>
-            </div>
+        <div class="card-body" style="padding: 0;">
+          <div class="table-responsive">
+            <table class="custom-table dash-queue-table" id="table-preview-content">
+              <!-- Generated via JS -->
+            </table>
           </div>
         </div>
       </div>
@@ -228,32 +243,92 @@ export class UploadPage {
     const previewCard = document.getElementById('preview-table-card');
     const tablePreview = document.getElementById('table-preview-content');
 
-    const handleFile = (file) => {
+    const handleFile = async (file) => {
       if (!file) return;
-      if (!file.name.endsWith('.csv') && !file.name.endsWith('.xlsx')) {
+      if (!file.name.toLowerCase().endsWith('.csv') && !file.name.toLowerCase().endsWith('.xlsx')) {
         Toast.danger('Format file tidak didukung. Harap gunakan format .csv atau .xlsx (SRS 4.1).');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        Toast.danger('Ukuran berkas melebihi batas maksimal 5 MB (SRS 4.1).');
+        return;
+      }
+
+      // Parse real CSV content if .csv, fallback to template for .xlsx preview
+      let csvContent = MockUploadService.getCsvTemplate();
+      if (file.name.toLowerCase().endsWith('.csv') && typeof file.text === 'function') {
+        const txt = await file.text();
+        if (txt && txt.trim()) csvContent = txt;
+      }
+      const parsed = MockUploadService.parsePreview(csvContent);
+      if (!parsed.isValid) {
+        this.selectedFile = null;
+        fileInput.value = '';
+        selectedMeta.style.display = 'none';
+        previewCard.style.display = 'none';
+        dropzone.style.display = 'block';
+        Toast.danger(parsed.error || 'Format kolom CSV tidak valid.');
         return;
       }
 
       this.selectedFile = file;
       metaName.textContent = file.name;
-      metaSize.textContent = `${(file.size / 1024).toFixed(1)} KB • Siap diunggah`;
+      metaSize.textContent = `${(file.size / 1024).toFixed(1)} KB · Siap diunggah`;
 
       selectedMeta.style.display = 'flex';
       dropzone.style.display = 'none';
 
-      // Parse sample content for preview
-      const sampleCsv = MockUploadService.getCsvTemplate();
-      const parsed = MockUploadService.parsePreview(sampleCsv);
-      if (parsed.isValid) {
-        let headersHtml = '<tr>' + parsed.headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
-        let bodyHtml = parsed.rows.map(row => {
-          return '<tr>' + parsed.headers.map(h => `<td>${row[h]}</td>`).join('') + '</tr>';
-        }).join('');
+      const esc = FuzzyAnalysisEngine.escapeHtml;
+      const headersHtml = `
+        <tr>
+          <th style="width: 26%;">Calon Penerima &amp; Identitas</th>
+          <th style="width: 28%;">Alamat &amp; Wilayah</th>
+          <th style="width: 15%;">Pendapatan</th>
+          <th style="width: 18%;">Tanggungan &amp; Rumah</th>
+          <th style="width: 13%;">Sumber Data</th>
+        </tr>
+      `;
+      const bodyHtml = parsed.rows.map(row => {
+        const namaVal = (row.nama || '').trim();
+        const nikVal = (row.nik || '').trim();
+        const kkVal = (row.no_kk || '').trim();
+        const pendNum = Number(String(row.pendapatan_bulanan || '0').replace(/[^\d]/g, '')) || 0;
+        const pendText = 'Rp ' + pendNum.toLocaleString('id-ID');
+        const rumahText = String(row.kondisi_rumah || '-').replace(/_/g, ' ');
 
-        tablePreview.innerHTML = `<thead>${headersHtml}</thead><tbody>${bodyHtml}</tbody>`;
-        previewCard.style.display = 'block';
-      }
+        return `
+          <tr>
+            <td>
+              <div class="dash-person-name">${namaVal ? esc(namaVal) : '<span style="color:#dc2626; font-weight:600;">(Nama kosong · dilewati)</span>'}</div>
+              <div class="dash-nik-mono">NIK: ${nikVal ? esc(nikVal) : '-'}</div>
+              ${kkVal ? `<div style="font-size:11px; color:#6b7280; font-family:JetBrains Mono,monospace;">KK: ${esc(kkVal)}</div>` : ''}
+            </td>
+            <td>
+              <div class="ap-address">${esc(row.alamat || '-')}</div>
+              <span class="ap-rtrw-chip">RT ${esc(row.rt || '-')} / RW ${esc(row.rw || '-')}</span>
+            </td>
+            <td>
+              <div class="ap-income">${pendText}</div>
+            </td>
+            <td>
+              <div class="ap-econ-meta">
+                <span>${esc(row.jumlah_tanggungan || '0')} Jiwa</span>
+                <span class="dash-dot" aria-hidden="true"></span>
+                <span>${esc(rumahText)}</span>
+              </div>
+            </td>
+            <td style="font-size:12.5px; color:#4b5563;">
+              ${esc(row.sumber_data || 'Usulan CSV')}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tablePreview.innerHTML = `<thead>${headersHtml}</thead><tbody>${bodyHtml}</tbody>`;
+      tablePreview.style.tableLayout = 'fixed';
+      const badge = document.getElementById('preview-total-badge');
+      if (badge) badge.textContent = `${parsed.totalRows} Baris Ditemukan`;
+      previewCard.style.display = 'block';
     };
 
     if (btnChoose && fileInput) {
@@ -265,22 +340,25 @@ export class UploadPage {
 
     if (dropzone && fileInput) {
       dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
 
       dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropzone.style.borderColor = '#2563eb';
-        dropzone.style.backgroundColor = '#eff6ff';
+        dropzone.classList.add('is-dragover');
       });
 
       dropzone.addEventListener('dragleave', () => {
-        dropzone.style.borderColor = '#cbd5e1';
-        dropzone.style.backgroundColor = '#f8fafc';
+        dropzone.classList.remove('is-dragover');
       });
 
       dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.style.borderColor = '#cbd5e1';
-        dropzone.style.backgroundColor = '#f8fafc';
+        dropzone.classList.remove('is-dragover');
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
           handleFile(e.dataTransfer.files[0]);
         }
@@ -325,6 +403,17 @@ export class UploadPage {
           progressStageText.textContent = progress.stageText;
         });
 
+        if (result) {
+          const elTotal = document.getElementById('summary-total');
+          const elImp = document.getElementById('summary-imported');
+          const elSkip = document.getElementById('summary-skipped');
+          const elFlag = document.getElementById('summary-flagged');
+          if (elTotal && result.totalRows != null) elTotal.textContent = result.totalRows;
+          if (elImp && result.importedRows != null) elImp.textContent = result.importedRows;
+          if (elSkip && result.skippedRows != null) elSkip.textContent = result.skippedRows;
+          if (elFlag && result.flaggedRows != null) elFlag.textContent = result.flaggedRows;
+        }
+
         progressContainer.style.display = 'none';
         successSummary.style.display = 'block';
         Toast.success('Analisis berkas usulan warga selesai!');
@@ -332,4 +421,3 @@ export class UploadPage {
     }
   }
 }
-
