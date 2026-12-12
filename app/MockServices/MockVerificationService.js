@@ -7,6 +7,7 @@
 import { MockApplicantService } from './MockApplicantService.js';
 import { MockAuthService } from './MockAuthService.js';
 import { INITIAL_VERIFICATION_LOGS } from '../Data/mockDataset.js';
+import { SupabaseClient } from '../Services/SupabaseClient.js';
 
 const STORAGE_KEY_LOGS = 'sigap_verification_logs';
 
@@ -51,6 +52,22 @@ export class MockVerificationService {
 
     logs.unshift(newLog); // log terbaru paling atas
     this.saveLogs(logs);
+
+    if (SupabaseClient.isEnabled()) {
+      SupabaseClient.insert('verification_logs', [{
+        id: newLog.id,
+        user_id: newLog.user_id,
+        operator_name: newLog.operator_name,
+        applicant_id: newLog.applicant_id,
+        applicant_name: newLog.applicant_name,
+        applicant_nik: newLog.applicant_nik,
+        action: newLog.action,
+        reason: newLog.reason,
+        before_data: newLog.before || {},
+        after_data: newLog.after || {}
+      }]).catch(err => console.warn('[SIGAP] Gagal simpan audit log:', err.message));
+    }
+
     return newLog;
   }
 
@@ -125,16 +142,20 @@ export class MockVerificationService {
 
     applicants[index] = target;
     MockApplicantService.saveApplicants(applicants);
+    MockApplicantService.syncApplicantsToSupabase([target]);
 
     // Update pair jika ada
     if (target.duplicate_with_id) {
       const pairs = MockApplicantService.getAllDuplicatePairs();
+      const changed = [];
       pairs.forEach(p => {
         if (p.applicant_a_id === applicantId || p.applicant_b_id === applicantId) {
           p.status = 'resolved';
+          changed.push(p);
         }
       });
       MockApplicantService.saveDuplicatePairs(pairs);
+      MockApplicantService.syncPairsToSupabase(changed);
     }
 
     // Catat log
@@ -172,16 +193,20 @@ export class MockVerificationService {
 
     applicants[index] = target;
     MockApplicantService.saveApplicants(applicants);
+    MockApplicantService.syncApplicantsToSupabase([target]);
 
     // Update pair jika ada
     if (target.duplicate_with_id) {
       const pairs = MockApplicantService.getAllDuplicatePairs();
+      const changed = [];
       pairs.forEach(p => {
         if (p.applicant_a_id === applicantId || p.applicant_b_id === applicantId) {
           p.status = 'resolved';
+          changed.push(p);
         }
       });
       MockApplicantService.saveDuplicatePairs(pairs);
+      MockApplicantService.syncPairsToSupabase(changed);
     }
 
     // Catat log
@@ -265,18 +290,22 @@ export class MockVerificationService {
     applicants[primaryIndex] = primaryRecord;
     applicants[duplicateIndex] = duplicateRecord;
     MockApplicantService.saveApplicants(applicants);
+    MockApplicantService.syncApplicantsToSupabase([primaryRecord, duplicateRecord]);
 
     // Resolusi pasangan di duplicate_pairs
     const pairs = MockApplicantService.getAllDuplicatePairs();
+    const resolvedPairs = [];
     pairs.forEach(p => {
       if (
         (p.applicant_a_id === primaryId && p.applicant_b_id === duplicateId) ||
         (p.applicant_b_id === primaryId && p.applicant_a_id === duplicateId)
       ) {
         p.status = 'resolved';
+        resolvedPairs.push(p);
       }
     });
     MockApplicantService.saveDuplicatePairs(pairs);
+    MockApplicantService.syncPairsToSupabase(resolvedPairs);
 
     // Catat log untuk aksi merge
     const fullReason = notes.trim() 

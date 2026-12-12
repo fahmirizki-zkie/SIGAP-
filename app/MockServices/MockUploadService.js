@@ -7,6 +7,8 @@
 
 import { MockApplicantService } from './MockApplicantService.js';
 import { MOCK_CSV_TEMPLATE } from '../Data/mockDataset.js';
+import { FuzzyAnalysisEngine } from '../Services/FuzzyAnalysisEngine.js';
+import { SupabaseClient } from '../Services/SupabaseClient.js';
 
 export class MockUploadService {
   static getCsvTemplate() {
@@ -124,99 +126,102 @@ export class MockUploadService {
       });
     }
 
-    // Generate batch baru ke local storage
-    const newBatchId = `BATCH-${new Date().getFullYear()}-${Date.now().toString().slice(-3)}`;
+    // OWASP trust boundary: validasi ukuran file maksimal 5 MB
+    const MAX_BYTES = 5 * 1024 * 1024;
+    if (file && file.size > MAX_BYTES) {
+      throw new Error('Ukuran file melebihi batas maksimal 5 MB (SRS 4.1).');
+    }
+
+    // Baca konten CSV asli jika tersedia, fallback ke template untuk simulasi XLSX/test
+    let rawCsvText = MOCK_CSV_TEMPLATE;
+    if (file && typeof file.text === 'function' && file.name?.toLowerCase().endsWith('.csv')) {
+      const txt = await file.text();
+      if (txt && txt.trim()) rawCsvText = txt;
+    }
+
+    const parsedAll = this.parseAllRows(rawCsvText);
+    const existingApplicants = MockApplicantService.getAllApplicants();
+    const newBatchId = `BATCH-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+
+    const { newApplicants, newPairs, skippedRows } = FuzzyAnalysisEngine.analyzeBatchRows(
+      parsedAll.rows,
+      existingApplicants,
+      newBatchId,
+      (p, t, k) => MockApplicantService.calculateEligibilityScore(p, t, k)
+    );
+
+    const flaggedCount = newApplicants.filter(a => a.status === 'flagged').length;
+    const cleanCount = newApplicants.length - flaggedCount;
+
     const batches = MockApplicantService.getAllBatches();
     const newBatch = {
       id: newBatchId,
-      name: `Unggahan Mandiri: ${file.name}`,
-      file_name: file.name,
-      file_size: `${(file.size / 1024).toFixed(1)} KB`,
-      total_rows: 5,
-      imported_rows: 5,
-      skipped_rows: 0,
+      name: `Unggahan: ${FuzzyAnalysisEngine.sanitizeCell(file?.name || 'usulan.csv')}`,
+      file_name: FuzzyAnalysisEngine.sanitizeCell(file?.name || 'usulan.csv'),
+      file_size: `${((file?.size || 0) / 1024).toFixed(1)} KB`,
+      total_rows: parsedAll.totalRows,
+      imported_rows: newApplicants.length,
+      skipped_rows: skippedRows,
       created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
       status: 'completed'
     };
     batches.unshift(newBatch);
     localStorage.setItem('sigap_batches_data', JSON.stringify(batches));
 
-    // Menambahkan beberapa data sample hasil upload agar interaktif
-    const applicants = MockApplicantService.getAllApplicants();
-    const simulatedNewItems = [
-      {
-        id: `APP-NEW-${Date.now().toString().slice(-3)}-1`,
-        batch_id: newBatchId,
-        row_number: 1,
-        nik: '3578161102930016',
-        nama: 'Kuswanto Basuki',
-        nama_norm: 'kuswanto basuki',
-        alamat: 'Jl. Wonokromo No. 14 RT 03 RW 02',
-        alamat_norm: 'jalan wonokromo 14 rt 3 rw 2',
-        rt: '03',
-        rw: '02',
-        no_kk: '3578160000000016',
-        pendapatan_bulanan: 500000,
-        jumlah_tanggungan: 3,
-        kondisi_rumah: 'tidak_permanen',
-        sumber_data: 'Unggahan Baru',
-        eligibility_score: 90,
-        score_breakdown: {
-          pendapatan: { score: 40, max: 40, detail: 'Rp 500.000 (<= 500rb: 40 poin)' },
-          tanggungan: { score: 15, max: 25, detail: '3 Tanggungan: 15 poin' },
-          rumah: { score: 35, max: 35, detail: 'Tidak Permanen: 35 poin' }
-        },
-        flag_reasons: [],
-        status: 'clean',
-        duplicate_with_id: null,
-        similarity_score: 0,
-        merged_into_id: null,
-        created_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
-      },
-      {
-        id: `APP-NEW-${Date.now().toString().slice(-3)}-2`,
-        batch_id: newBatchId,
-        row_number: 2,
-        nik: '3578171102930017',
-        nama: 'Kuswanto B.',
-        nama_norm: 'kuswanto basuki',
-        alamat: 'Jalan Wonokromo 14 RT 3 RW 2',
-        alamat_norm: 'jalan wonokromo 14 rt 3 rw 2',
-        rt: '03',
-        rw: '02',
-        no_kk: '3578160000000016',
-        pendapatan_bulanan: 500000,
-        jumlah_tanggungan: 3,
-        kondisi_rumah: 'tidak_permanen',
-        sumber_data: 'Unggahan Baru',
-        eligibility_score: 90,
-        score_breakdown: {
-          pendapatan: { score: 40, max: 40, detail: 'Rp 500.000: 40 poin' },
-          tanggungan: { score: 15, max: 25, detail: '3 Tanggungan: 15 poin' },
-          rumah: { score: 35, max: 35, detail: 'Tidak Permanen: 35 poin' }
-        },
-        flag_reasons: ['DUPLICATE_STRONG'],
-        status: 'flagged',
-        duplicate_with_id: `APP-NEW-${Date.now().toString().slice(-3)}-1`,
-        similarity_score: 0.91,
-        merged_into_id: null,
-        created_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
-      }
-    ];
+    const mergedApplicants = [...newApplicants, ...existingApplicants];
+    MockApplicantService.saveApplicants(mergedApplicants);
 
-    simulatedNewItems.forEach(item => applicants.unshift(item));
-    MockApplicantService.saveApplicants(applicants);
+    if (newPairs.length > 0) {
+      const existingPairs = MockApplicantService.getAllDuplicatePairs();
+      MockApplicantService.saveDuplicatePairs([...newPairs, ...existingPairs]);
+    }
+
+    // Persist ke Supabase PostgreSQL (batch -> applicants -> duplicate_pairs)
+    if (SupabaseClient.isEnabled()) {
+      SupabaseClient.insert('import_batches', [{
+        id: newBatch.id,
+        user_id: 'USR-001',
+        file_name: newBatch.file_name,
+        status: 'completed',
+        progress: 100,
+        total_rows: newBatch.total_rows,
+        imported_rows: newBatch.imported_rows,
+        skipped_rows: newBatch.skipped_rows,
+        analyzed_at: new Date().toISOString()
+      }])
+        .then(() => MockApplicantService.syncApplicantsToSupabase(newApplicants))
+        .then(() => MockApplicantService.syncPairsToSupabase(newPairs))
+        .catch(err => console.warn('[SIGAP] Gagal simpan batch ke Supabase:', err.message));
+    }
 
     return {
       success: true,
       batchId: newBatchId,
-      totalRows: 5,
-      importedRows: 5,
-      skippedRows: 0,
-      flaggedCount: 1,
-      cleanCount: 4,
+      totalRows: parsedAll.totalRows,
+      importedRows: newApplicants.length,
+      skippedRows,
+      flaggedRows: flaggedCount,
+      flaggedCount,
+      cleanCount,
       message: 'Unggah dan analisis dataset berhasil diselesaikan.'
     };
+  }
+
+  /** Parse seluruh baris CSV (maks 5.000 baris sesuai SRS 4.1) */
+  static parseAllRows(content) {
+    const lines = String(content || '').trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length < 2) return { headers: [], rows: [], totalRows: 0 };
+    const delimiter = lines[0].includes(';') ? ';' : ',';
+    const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    const maxRows = Math.min(lines.length, 5001);
+    const rows = [];
+    for (let i = 1; i < maxRows; i++) {
+      const vals = lines[i].split(delimiter).map(v => FuzzyAnalysisEngine.sanitizeCell(v));
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = vals[idx] || ''; });
+      rows.push(obj);
+    }
+    return { headers, rows, totalRows: rows.length };
   }
 }
 

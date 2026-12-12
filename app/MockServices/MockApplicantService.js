@@ -6,12 +6,124 @@
  */
 
 import { INITIAL_APPLICANTS, INITIAL_DUPLICATE_PAIRS, INITIAL_VERIFICATION_LOGS, MOCK_BATCHES } from '../Data/mockDataset.js';
+import { SupabaseClient } from '../Services/SupabaseClient.js';
 
 const STORAGE_KEY_APPLICANTS = 'sigap_applicants_data';
 const STORAGE_KEY_PAIRS = 'sigap_duplicate_pairs_data';
 const STORAGE_KEY_BATCHES = 'sigap_batches_data';
 
 export class MockApplicantService {
+  /**
+   * Sinkronisasi awal dari Supabase PostgreSQL ke cache lokal (Hybrid Sync).
+   * Otomatis dilewati saat dijalankan di Node unit test.
+   */
+  static async syncFromSupabase() {
+    if (!SupabaseClient.isEnabled()) return false;
+    try {
+      const [batches, applicants, pairs, logs] = await Promise.all([
+        SupabaseClient.select('import_batches', 'select=*&order=created_at.desc'),
+        SupabaseClient.select('applicants', 'select=*&order=row_number.asc'),
+        SupabaseClient.select('duplicate_pairs', 'select=*'),
+        SupabaseClient.select('verification_logs', 'select=*&order=created_at.desc')
+      ]);
+
+      if (Array.isArray(batches) && batches.length > 0) {
+        const mappedBatches = batches.map(b => ({
+          ...b,
+          name: b.name || b.file_name
+        }));
+        localStorage.setItem(STORAGE_KEY_BATCHES, JSON.stringify(mappedBatches));
+      }
+      if (Array.isArray(applicants) && applicants.length > 0) {
+        const mappedApps = applicants.map(a => ({
+          ...a,
+          similarity_score: a.similarity_score != null ? Number(a.similarity_score) : 0,
+          flag_reasons: Array.isArray(a.flag_reasons) ? a.flag_reasons : [],
+          score_breakdown: a.score_breakdown || {}
+        }));
+        localStorage.setItem(STORAGE_KEY_APPLICANTS, JSON.stringify(mappedApps));
+      }
+      if (Array.isArray(pairs)) {
+        const mappedPairs = pairs.map(p => ({
+          ...p,
+          score_nik: Number(p.score_nik) || 0,
+          score_nama: Number(p.score_nama) || 0,
+          score_alamat: Number(p.score_alamat) || 0,
+          similarity_score: Number(p.similarity_score) || 0
+        }));
+        localStorage.setItem(STORAGE_KEY_PAIRS, JSON.stringify(mappedPairs));
+      }
+      if (Array.isArray(logs)) {
+        const mappedLogs = logs.map(l => ({
+          ...l,
+          before: l.before_data || l.before || {},
+          after: l.after_data || l.after || {},
+          created_at: String(l.created_at || '').replace('T', ' ').substring(0, 19)
+        }));
+        localStorage.setItem('sigap_verification_logs', JSON.stringify(mappedLogs));
+      }
+
+      window.dispatchEvent(new CustomEvent('sigap-rerender'));
+      return true;
+    } catch (err) {
+      console.warn('[SIGAP] Supabase sync fallback ke cache lokal:', err.message);
+      return false;
+    }
+  }
+
+  static toDbApplicant(a) {
+    return {
+      id: a.id,
+      batch_id: a.batch_id || 'BATCH-2026-001',
+      row_number: Number(a.row_number) || 1,
+      nik: String(a.nik || ''),
+      nama: String(a.nama || ''),
+      alamat: String(a.alamat || ''),
+      rt: String(a.rt || '01'),
+      rw: String(a.rw || '01'),
+      no_kk: a.no_kk || null,
+      pendapatan_bulanan: Math.max(0, Number(a.pendapatan_bulanan) || 0),
+      jumlah_tanggungan: Math.max(0, Number(a.jumlah_tanggungan) || 0),
+      kondisi_rumah: ['permanen', 'semi_permanen', 'tidak_permanen'].includes(a.kondisi_rumah)
+        ? a.kondisi_rumah
+        : 'permanen',
+      sumber_data: String(a.sumber_data || 'Usulan RT'),
+      nama_norm: String(a.nama_norm || a.nama || '').toLowerCase(),
+      alamat_norm: String(a.alamat_norm || a.alamat || '').toLowerCase(),
+      eligibility_score: Math.min(100, Math.max(0, Number(a.eligibility_score) || 0)),
+      score_breakdown: a.score_breakdown || {},
+      flag_reasons: Array.isArray(a.flag_reasons) ? a.flag_reasons : [],
+      similarity_score: a.similarity_score != null ? Number(a.similarity_score) : null,
+      duplicate_with_id: a.duplicate_with_id || null,
+      status: a.status || 'pending',
+      merged_into_id: a.merged_into_id || null,
+      deleted_at: a.deleted_at ? new Date(a.deleted_at.replace(' ', 'T') + 'Z').toISOString() : null
+    };
+  }
+
+  static syncApplicantsToSupabase(list) {
+    if (!SupabaseClient.isEnabled() || !Array.isArray(list) || list.length === 0) return;
+    SupabaseClient.upsert('applicants', list.map(a => this.toDbApplicant(a)))
+      .catch(err => console.warn('[SIGAP] Gagal sync applicants:', err.message));
+  }
+
+  static syncPairsToSupabase(pairs) {
+    if (!SupabaseClient.isEnabled() || !Array.isArray(pairs) || pairs.length === 0) return;
+    const rows = pairs.map(p => ({
+      id: p.id,
+      batch_id: p.batch_id || 'BATCH-2026-001',
+      applicant_a_id: p.applicant_a_id,
+      applicant_b_id: p.applicant_b_id,
+      score_nik: Number(p.score_nik) || 0,
+      score_nama: Number(p.score_nama) || 0,
+      score_alamat: Number(p.score_alamat) || 0,
+      similarity_score: Number(p.similarity_score) || 0,
+      level: p.level === 'possible' ? 'possible' : 'strong',
+      status: p.status === 'resolved' ? 'resolved' : 'open'
+    }));
+    SupabaseClient.upsert('duplicate_pairs', rows)
+      .catch(err => console.warn('[SIGAP] Gagal sync duplicate_pairs:', err.message));
+  }
   /**
    * Mengambil semua applicants dari local storage / fallback ke initial
    */
