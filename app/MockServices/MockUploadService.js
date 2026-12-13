@@ -221,7 +221,7 @@ export class MockUploadService {
     const existingApplicants = MockApplicantService.getAllApplicants();
     const newBatchId = `BATCH-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
 
-    const { newApplicants, newPairs, skippedRows } = FuzzyAnalysisEngine.analyzeBatchRows(
+    const { newApplicants, newPairs, skippedRows, skippedDetails } = FuzzyAnalysisEngine.analyzeBatchRows(
       parsedAll.rows,
       existingApplicants,
       newBatchId,
@@ -278,6 +278,7 @@ export class MockUploadService {
       totalRows: parsedAll.totalRows,
       importedRows: newApplicants.length,
       skippedRows,
+      skippedDetails,
       flaggedRows: flaggedCount,
       flaggedCount,
       cleanCount,

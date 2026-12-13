@@ -5,6 +5,7 @@
  */
 
 import { MockUploadService } from '../../../app/MockServices/MockUploadService.js';
+import { MockApplicantService } from '../../../app/MockServices/MockApplicantService.js';
 import { FuzzyAnalysisEngine } from '../../../app/Services/FuzzyAnalysisEngine.js';
 import { Toast } from '../components/Toast.js';
 import { VerificationPage } from './VerificationPage.js';
@@ -161,7 +162,13 @@ export class UploadPage {
                 </div>
               </div>
 
+              <div id="summary-skipped-box" style="display: none; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; font-size: 12.5px; color: #92400e;">
+                <div style="font-weight: 700; margin-bottom: 4px;">Rincian Baris Dilewati (SRS 4.3):</div>
+                <ul id="summary-skipped-list" style="margin: 0; padding-left: 18px; line-height: 1.5;"></ul>
+              </div>
+
               <div class="up-summary-actions">
+                <button type="button" id="btn-upload-another" class="ref-seg-btn ref-seg-sm">Unggah Berkas Lain</button>
                 <a href="#/dashboard" class="ref-seg-btn ref-seg-sm">Menuju Dashboard</a>
                 <a href="#/verification" id="btn-go-verify-batch" class="ref-seg-btn is-primary ref-seg-sm">
                   Mulai Verifikasi Data Flagged
@@ -198,7 +205,7 @@ export class UploadPage {
             <div class="up-error-note">
               <iconify-icon icon="solar:danger-triangle-bold-duotone" width="18" height="18" style="color: #d97706; flex-shrink: 0; margin-top: 1px;" aria-hidden="true"></iconify-icon>
               <p>
-                <strong>Penanganan Kesalahan (SRS 4.3):</strong> Baris dengan NIK tidak 16 digit atau kolom kosong tetap diimpor dengan penanda <code>INCOMPLETE_DATA</code> agar dapat ditinjau operator.
+                <strong>Penanganan Kesalahan (SRS 4.3):</strong> Baris dengan NIK tidak 16 digit atau kondisi rumah tidak valid tetap diimpor dengan penanda <code>INCOMPLETE_DATA</code>, kecuali baris dengan nama kosong akan dilewati dan dicatat pada ringkasan.
               </p>
             </div>
           </div>
@@ -424,8 +431,47 @@ export class UploadPage {
             if (elImp && result.importedRows != null) elImp.textContent = result.importedRows;
             if (elSkip && result.skippedRows != null) elSkip.textContent = result.skippedRows;
             if (elFlag && result.flaggedRows != null) elFlag.textContent = result.flaggedRows;
+
+            const skippedBox = document.getElementById('summary-skipped-box');
+            const skippedList = document.getElementById('summary-skipped-list');
+            if (skippedBox && skippedList) {
+              const details = Array.isArray(result.skippedDetails) ? result.skippedDetails : [];
+              if (details.length > 0) {
+                const esc = FuzzyAnalysisEngine.escapeHtml;
+                skippedList.innerHTML = details
+                  .map(d => `<li><strong>Baris ${Number(d.rowNumber)}</strong>: ${esc(d.reason)}</li>`)
+                  .join('');
+                skippedBox.style.display = 'block';
+              } else {
+                skippedBox.style.display = 'none';
+              }
+            }
           }
 
+          // Sinkronkan badge counter Verifikasi di Sidebar secara langsung
+          const verifNav = document.querySelector('a.app-nav-item[href="#/verification"]');
+          if (verifNav) {
+            const latestFlagged = MockApplicantService.getDashboardStats().flagged || 0;
+            let badgeEl = verifNav.querySelector('.app-nav-badge');
+            if (latestFlagged > 0) {
+              if (!badgeEl) {
+                badgeEl = document.createElement('span');
+                badgeEl.className = 'app-nav-badge';
+                verifNav.appendChild(badgeEl);
+              }
+              badgeEl.textContent = String(latestFlagged);
+            } else if (badgeEl) {
+              badgeEl.remove();
+            }
+          }
+
+          // Bersihkan bar file lama & pratinjau agar tombol disabled tidak tersisa di atas ringkasan
+          this.selectedFile = null;
+          fileInput.value = '';
+          btnStart.disabled = false;
+          btnRemove.disabled = false;
+          selectedMeta.style.display = 'none';
+          previewCard.style.display = 'none';
           progressContainer.style.display = 'none';
           successSummary.style.display = 'block';
           Toast.success('Analisis berkas usulan warga selesai!');
@@ -435,6 +481,19 @@ export class UploadPage {
           btnRemove.disabled = false;
           Toast.danger(err.message || 'Gagal memproses berkas usulan.');
         }
+      });
+    }
+
+    const btnUploadAnother = document.getElementById('btn-upload-another');
+    if (btnUploadAnother) {
+      btnUploadAnother.addEventListener('click', () => {
+        const successSummary = document.getElementById('upload-success-summary');
+        const skippedBox = document.getElementById('summary-skipped-box');
+        if (successSummary) successSummary.style.display = 'none';
+        if (skippedBox) skippedBox.style.display = 'none';
+        dropzone.style.display = 'block';
+        this.selectedFile = null;
+        fileInput.value = '';
       });
     }
 

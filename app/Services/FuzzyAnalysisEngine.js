@@ -85,6 +85,7 @@ export class FuzzyAnalysisEngine {
   static analyzeBatchRows(rows, existingApplicants, batchId, calcScoreFn) {
     const newApplicants = [];
     const newPairs = [];
+    const skippedDetails = [];
     let skippedRows = 0;
     const baseNum = existingApplicants.length;
 
@@ -92,6 +93,10 @@ export class FuzzyAnalysisEngine {
       const nama = this.sanitizeCell(raw.nama);
       if (!nama) {
         skippedRows++;
+        skippedDetails.push({
+          rowNumber: idx + 2, // Baris 1 adalah header
+          reason: 'Kolom nama kosong (wajib diisi)'
+        });
         return; // SRS 4.3: baris tanpa nama dilewati
       }
 
@@ -103,6 +108,10 @@ export class FuzzyAnalysisEngine {
       const pendapatan = Math.max(0, Number(String(raw.pendapatan_bulanan || '0').replace(/[^\d]/g, '')) || 0);
       const tanggungan = Math.max(0, parseInt(raw.jumlah_tanggungan, 10) || 0);
       const rawKondisi = this.sanitizeCell(raw.kondisi_rumah).toLowerCase();
+      const isKondisiValid =
+        rawKondisi.includes('tidak') ||
+        rawKondisi.includes('semi') ||
+        rawKondisi.includes('permanen');
       const kondisi = rawKondisi.includes('tidak')
         ? 'tidak_permanen'
         : rawKondisi.includes('semi')
@@ -111,7 +120,7 @@ export class FuzzyAnalysisEngine {
 
       const scoreRes = calcScoreFn(pendapatan, tanggungan, kondisi);
       const flags = [];
-      if (nik.length !== 16 || !alamat) flags.push('INCOMPLETE_DATA');
+      if (nik.length !== 16 || !alamat || !isKondisiValid) flags.push('INCOMPLETE_DATA');
       if (scoreRes.total < 40) flags.push('LOW_SCORE');
 
       const id = `APP-${Date.now().toString().slice(-4)}${String(idx + 1).padStart(2, '0')}`;
@@ -176,6 +185,6 @@ export class FuzzyAnalysisEngine {
       newApplicants.push(record);
     });
 
-    return { newApplicants, newPairs, skippedRows };
+    return { newApplicants, newPairs, skippedRows, skippedDetails };
   }
 }
