@@ -68,15 +68,15 @@ export class FuzzyAnalysisEngine {
     return Number((1 - prev[n] / Math.max(m, n)).toFixed(2));
   }
 
-  /** BR-03: Composite duplicate score (NIK 0.5, Nama 0.3, Alamat 0.2) */
+  /** BR-03 (SRS 6.3): Composite duplicate score (NIK 0.40, Nama 0.40, Alamat 0.20) */
   static comparePair(a, b) {
     const scoreNik = a.nik && b.nik ? this.similarity(a.nik, b.nik) : 0;
     const scoreNama = this.similarity(a.nama_norm, b.nama_norm);
     const scoreAlamat = this.similarity(a.alamat_norm, b.alamat_norm);
     const exactNik = a.nik && a.nik.length === 16 && a.nik === b.nik;
     const weighted = exactNik
-      ? Math.max(0.95, Number((0.5 * scoreNik + 0.3 * scoreNama + 0.2 * scoreAlamat).toFixed(2)))
-      : Number((0.5 * scoreNik + 0.3 * scoreNama + 0.2 * scoreAlamat).toFixed(2));
+      ? Math.max(0.95, Number((0.4 * scoreNik + 0.4 * scoreNama + 0.2 * scoreAlamat).toFixed(2)))
+      : Number((0.4 * scoreNik + 0.4 * scoreNama + 0.2 * scoreAlamat).toFixed(2));
 
     return { exactNik, scoreNik, scoreNama, scoreAlamat, similarityScore: weighted };
   }
@@ -155,7 +155,7 @@ export class FuzzyAnalysisEngine {
 
       for (const other of pool) {
         const cmp = this.comparePair(record, other);
-        if (cmp.exactNik || cmp.similarityScore >= 0.75) {
+        if (cmp.exactNik || cmp.similarityScore >= 0.70) {
           const isStrong = cmp.exactNik || cmp.similarityScore >= 0.85;
           if (cmp.exactNik && !record.flag_reasons.includes('NIK_DUPLICATE')) {
             record.flag_reasons.push('NIK_DUPLICATE');

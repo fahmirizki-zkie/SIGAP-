@@ -17,31 +17,37 @@ export class VerificationTour {
       {
         selector: '.vr-tabs',
         title: '1. Filter Kategori Antrean',
-        badge: 'Langkah 1 dari 5',
+        badge: 'Langkah 1 dari 6',
         body: 'Gunakan tab ini untuk memilah kasus yang ingin diperiksa terlebih dahulu: <strong>Semua Flagged</strong> (seluruh data bermasalah), <strong>Duplikat</strong> (terindikasi ganda), <strong>Skor Rendah</strong> (&lt; 40), atau <strong>Belum Diverifikasi</strong>.'
       },
       {
+        selector: '#vr-batch-filter',
+        title: '2. Filter Batch Unggahan',
+        badge: 'Langkah 2 dari 6',
+        body: 'Gunakan dropdown ini untuk menyaring antrean berdasarkan berkas unggahan tertentu. Berkas paling akhir selalu berada di urutan teratas dengan label <strong>(Terbaru)</strong>, atau pilih <strong>Semua Batch</strong> untuk melihat seluruh data.'
+      },
+      {
         selector: '.vr-table thead th:nth-child(1)',
-        title: '2. Kolom Calon Penerima',
-        badge: 'Langkah 2 dari 5',
-        body: 'Menampilkan nama warga, <strong>NIK tersamar</strong> (4 digit awal &amp; akhir demi privasi NFR-05), alamat <strong>RT/RW</strong>, serta asal sumber usulan data (misalnya RT atau RW).'
+        title: '3. Kolom Calon Penerima & Label Baru',
+        badge: 'Langkah 3 dari 6',
+        body: 'Menampilkan nama warga, <strong>NIK tersamar</strong> (4 digit awal &amp; akhir demi privasi NFR-05), alamat <strong>RT/RW</strong>, serta sumber dan nama berkas unggahan. Data dari batch unggahan terakhir otomatis ditandai dengan label biru <strong>Baru</strong>.'
       },
       {
         selector: '.vr-table thead th:nth-child(2)',
-        title: '3. Apa Itu Anomali & Kemiripan?',
-        badge: 'Langkah 3 dari 5',
-        body: '<strong>Anomali</strong> adalah kejanggalan yang terdeteksi otomatis oleh sistem, seperti <em>Duplikat Kuat / NIK Identik</em> (warga tercatat lebih dari sekali), <em>Data Tidak Lengkap</em> (NIK bukan 16 digit atau kolom kosong), atau <em>Skor Rendah</em>. Persentase <strong>Kemiripan</strong> (misal 96%) menunjukkan seberapa mirip data tersebut dengan catatan warga lain.'
+        title: '4. Apa Itu Anomali & Kemiripan?',
+        badge: 'Langkah 4 dari 6',
+        body: '<strong>Anomali</strong> adalah kejanggalan yang terdeteksi otomatis oleh sistem, seperti <em>Duplikat Kuat / NIK Identik</em> (warga tercatat lebih dari sekali), <em>Data Tidak Lengkap</em> (NIK bukan 16 digit, alamat kosong, atau kondisi rumah tidak valid), atau <em>Skor Rendah</em>. Persentase <strong>Kemiripan</strong> menunjukkan seberapa mirip data tersebut dengan catatan warga lain.'
       },
       {
         selector: '.vr-table thead th:nth-child(3)',
-        title: '4. Apa Itu Skor Kelayakan?',
-        badge: 'Langkah 4 dari 5',
+        title: '5. Apa Itu Skor Kelayakan?',
+        badge: 'Langkah 5 dari 6',
         body: '<strong>Skor Kelayakan (0 sampai 100)</strong> dihitung otomatis dari 3 faktor ekonomi (BR-04): <strong>Pendapatan</strong> (maks 40), <strong>Jumlah Tanggungan</strong> (maks 25), dan <strong>Kondisi Rumah</strong> (maks 35). Skor <strong>70-100</strong> = Sangat Layak, <strong>40-69</strong> = Layak Dipertimbangkan, dan <strong>&lt; 40</strong> = Perlu Ditinjau. Skor bersifat rekomendasi, keputusan tetap di tangan Anda.'
       },
       {
         selector: '.vr-table thead th:nth-child(4)',
-        title: '5. Aksi Verifikasi Individual (Termasuk Gabung)',
-        badge: 'Langkah 5 dari 5',
+        title: '6. Aksi Verifikasi Individual (Termasuk Gabung)',
+        badge: 'Langkah 6 dari 6',
         body: '<strong>Detail:</strong> Buka profil lengkap &amp; perbandingan data.<br><strong>Gabung:</strong> Dipakai jika 1 warga tercatat 2 kali. Anda akan memilih kolom yang paling benar lalu <strong>melebur 2 catatan menjadi 1 data sah</strong> dan skor otomatis dihitung ulang.<br><strong>Hapus:</strong> Keluarkan data tidak valid (soft delete dengan alasan wajib).<br><strong>Setujui:</strong> Nyatakan warga sah masuk daftar penerima.'
       }
     ];
@@ -270,7 +276,7 @@ export class VerificationTour {
           <div class="vt-replay-box">
             <div>
               <strong>Ingin panduan langsung di layar?</strong>
-              <p>Putar ulang simulasi sorotan 5 langkah untuk melihat penjelasan tiap kolom secara interaktif.</p>
+              <p>Putar ulang simulasi sorotan 6 langkah untuk melihat penjelasan filter batch dan tiap kolom secara interaktif.</p>
             </div>
             <button type="button" id="vt-btn-replay-tour" class="ref-seg-btn is-primary ref-seg-sm">
               <iconify-icon icon="solar:play-bold-duotone" width="15" height="15" aria-hidden="true"></iconify-icon>
@@ -288,7 +294,7 @@ export class VerificationTour {
               <p>
                 <strong>Anomali</strong> adalah kejanggalan yang ditandai otomatis oleh sistem saat data diunggah:
                 <strong>Duplikat Kuat / NIK Identik</strong> (warga tercatat ganda), <strong>Kemungkinan Duplikat</strong> (nama &amp; alamat sangat mirip),
-                <strong>Data Tidak Lengkap</strong> (NIK bukan 16 digit atau ada kolom kosong), serta <strong>Skor Rendah (&lt; 40)</strong>.
+                <strong>Data Tidak Lengkap</strong> (NIK bukan 16 digit, alamat kosong, atau kondisi rumah tidak valid), serta <strong>Skor Rendah (&lt; 40)</strong>.
                 Angka <strong>Kemiripan (%)</strong> menunjukkan tingkat kecocokan dengan data warga lain.
               </p>
             </div>
@@ -302,6 +308,17 @@ export class VerificationTour {
                 Skor bernilai <strong>0 sampai 100</strong> hasil penjumlahan 3 kriteria ekonomi:
                 <strong>Pendapatan Bulanan</strong> (maks 40 poin), <strong>Jumlah Tanggungan</strong> (maks 25 poin), dan <strong>Kondisi Rumah</strong> (maks 35 poin).
                 Kategori: <strong>70-100</strong> Sangat Layak, <strong>40-69</strong> Layak Dipertimbangkan, <strong>&lt; 40</strong> Perlu Ditinjau.
+              </p>
+            </div>
+
+            <div class="vt-guide-item" style="grid-column: 1 / -1;">
+              <h4>
+                <iconify-icon icon="solar:filter-bold-duotone" width="17" height="17" style="color: #1554c0;" aria-hidden="true"></iconify-icon>
+                Filter Batch Unggahan &amp; Label Baru
+              </h4>
+              <p>
+                Gunakan dropdown <strong>Semua Batch</strong> di kanan atas tabel untuk memilih antrean dari berkas unggahan tertentu.
+                Berkas paling akhir otomatis diberi keterangan <strong>(Terbaru)</strong>, dan setiap baris warga dari unggahan terakhir ditandai dengan label biru <span class="vr-new-badge">Baru</span> beserta nama berkas di baris sumber agar mudah dibedakan dari data lama.
               </p>
             </div>
           </div>
