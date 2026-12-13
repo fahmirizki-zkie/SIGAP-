@@ -2,7 +2,6 @@
  * LoginPage Component
  * Route: /login
  * Sesuai SRS 5.2 (SRS-FR-01), 8.3
- * Demo NIP: 1987654321000001, Pass: sigap123
  */
 
 import { MockAuthService } from '../../../app/MockServices/MockAuthService.js';
@@ -47,8 +46,7 @@ export class LoginPage {
                     type="text"
                     id="login-nip"
                     class="lg-input"
-                    placeholder="1987654321000001"
-                    value="1987654321000001"
+                    placeholder="Masukkan 16 digit NIP"
                     required
                     autocomplete="username"
                   />
@@ -66,7 +64,6 @@ export class LoginPage {
                     id="login-password"
                     class="lg-input lg-input-pass"
                     placeholder="Masukkan kata sandi"
-                    value="sigap123"
                     required
                     autocomplete="current-password"
                   />
@@ -86,12 +83,6 @@ export class LoginPage {
                 <span id="login-btn-spinner" class="lg-spinner" style="display: none;"></span>
               </button>
             </form>
-
-            <div class="lg-demo-wrap">
-              <button type="button" id="btn-demo-credentials" class="lg-demo-link">
-                Isi otomatis akun demo operator
-              </button>
-            </div>
           </div>
 
           <p class="lg-foot-note">Kelompok 8, C2 · D4 Teknik Informatika UNAIR (2026)</p>
@@ -110,7 +101,6 @@ export class LoginPage {
     const btnSpinner = document.getElementById('login-btn-spinner');
     const alertBox = document.getElementById('login-error-alert');
     const alertText = document.getElementById('login-error-text');
-    const btnDemo = document.getElementById('btn-demo-credentials');
 
     if (btnToggle && inputPass) {
       btnToggle.addEventListener('click', () => {
@@ -119,14 +109,6 @@ export class LoginPage {
         btnToggle.innerHTML = isPass
           ? `<iconify-icon icon="solar:eye-closed-bold-duotone" width="19" height="19" aria-hidden="true"></iconify-icon>`
           : `<iconify-icon icon="solar:eye-bold-duotone" width="19" height="19" aria-hidden="true"></iconify-icon>`;
-      });
-    }
-
-    if (btnDemo) {
-      btnDemo.addEventListener('click', () => {
-        inputNip.value = '1987654321000001';
-        inputPass.value = 'sigap123';
-        Toast.info('Kredensial demo operator diisikan otomatis.');
       });
     }
 

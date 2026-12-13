@@ -45,18 +45,23 @@ File `index.html` dapat dibuka langsung menggunakan web browser modern (Google C
 
 ---
 
-## 🔑 Akun Demo Operator untuk Evaluasi
+## 🔑 Akun Operator & Data Dummy (Internal / Repo Private)
 
-Sesuai spesifikasi SRS Revisi 1.1 bagian 5.2 (SRS-FR-01):
+Sesuai spesifikasi SRS Revisi 1.1 bagian 5.2 (SRS-FR-01). Kredensial tidak ditampilkan di antarmuka web dan hanya didokumentasikan di sini untuk kebutuhan evaluasi internal:
 
-| Parameter | Kredensial Demo |
+| Parameter | Kredensial Operator |
 |---|---|
 | **Nomor Induk Pegawai (NIP)** | `1987654321000001` |
 | **Kata Sandi (Password)** | `sigap123` |
 | **Nama Operator** | Ahmad Fauzi, S.Kom |
 | **Instansi / Wilayah** | Operator Desa Sukamaju, Kec. Wonokromo |
 
-*Tips: Pada halaman login tersedia tombol pintas **"Isi Otomatis Akun Demo Operator"** untuk kemudahan evaluasi penguji.*
+### Dataset Dummy & File Uji Import CSV
+- **Dataset Awal (19 calon penerima):** tersimpan di `app/Data/mockDataset.js` dan disinkronkan ke database PostgreSQL Supabase (`supabase/schema.sql`) yang mencakup data bersih, duplikat kuat (NIK identik / typo nama), kemungkinan duplikat, skor rendah, dan data tidak lengkap.
+- **File CSV Siap Uji (`tests/sample_csv/`):**
+  - `1_valid_bersih.csv` — 5 baris warga valid dan bersih (uji lolos semua aturan).
+  - `2_campuran_uji_lengkap.csv` — campuran baris valid, duplikat NIK/typo nama, skor rendah, data kosong, dan uji payload keamanan XSS/CSV injection.
+  - `3_salah_kolom_kurang.csv` — header kolom tidak lengkap (uji penolakan skema sebelum unggah).
 
 ---
 
@@ -136,12 +141,11 @@ SIGAP/
 ## 📑 Daftar Halaman & Fitur yang Diimplementasikan
 
 ### 1. Halaman Login (`/login`)
-- Logo resmi SIGAP dengan aksen warna emas UNAIR.
-- Input NIP (`1987654321000001`) dan Kata Sandi (`sigap123`).
+- Logo resmi SIGAP dengan tampilan minimalis.
+- Input NIP dan Kata Sandi petugas desa (tanpa pengisian otomatis kredensial di antarmuka).
 - Fitur Show/Hide Password dengan ikon interaktif.
 - Indikator proses loading dan penanganan pesan error kredensial salah.
 - Fitur keamanan: Penguncian akun selama 5 menit setelah 5 kali percobaan gagal (SRS A11).
-- Tombol pintas evaluasi: "Isi Otomatis Akun Demo Operator".
 
 ### 2. Dashboard Verifikasi (`/dashboard`)
 - **Informative Banner Human-in-the-Loop**: Penjelasan bahwa skor dan flag merupakan alat bantu rekomendasi AI, keputusan akhir tetap di tangan manusia.

@@ -343,10 +343,9 @@ export class LandingPage {
               <div class="lp-faq-left">
                 <h2 class="lp-h2-display">Punya Pertanyaan<br/>Tentang SIGAP?</h2>
                 <p class="lp-muted-copy lp-faq-sub">
-                  Ingin langsung mencoba antarmuka operator? Gunakan kredensial demo yang tersedia di halaman masuk.
+                  Akses portal verifikasi menggunakan NIP dan kata sandi resmi petugas desa yang terdaftar.
                 </p>
-                <div class="lp-demo-pill-bar">
-                  <span class="lp-demo-nip">NIP: 1987654321000001</span>
+                <div style="margin-top: 20px;">
                   <a href="${ctaHref}" class="lp-pill-black">${ctaLabel}</a>
                 </div>
               </div>
