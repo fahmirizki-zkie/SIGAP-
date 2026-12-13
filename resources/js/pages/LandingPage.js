@@ -445,20 +445,71 @@ export class LandingPage {
     `;
   }
 
+  static _scrollSpyHandler = null;
+
   static attachEvents() {
-    // 1. Smooth scroll untuk navigasi section nyata
+    const headerEl = document.querySelector('.lp-header');
+    const navLinks = Array.from(document.querySelectorAll('.lp-nav-link[data-scroll-target]'));
+    const sectionIds = navLinks.map((a) => a.getAttribute('data-scroll-target')).filter(Boolean);
+    let clickLockUntil = 0;
+
+    const setActiveNav = (activeId) => {
+      navLinks.forEach((a) => {
+        a.classList.toggle('is-active', a.getAttribute('data-scroll-target') === activeId);
+      });
+    };
+
+    const getHeaderOffset = () => (headerEl ? headerEl.getBoundingClientRect().height : 76) + 12;
+
+    // 1. Smooth scroll dengan kompensasi tinggi header sticky + pindah underline aktif
     document.querySelectorAll('[data-scroll-target]').forEach((link) => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
         const targetId = link.getAttribute('data-scroll-target');
         const targetEl = document.getElementById(targetId);
         if (targetEl) {
+          setActiveNav(targetId);
+          clickLockUntil = Date.now() + 650;
           const prefersReduced =
             window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          targetEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+          const targetTop = targetId === 'lp-hero'
+            ? 0
+            : Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - getHeaderOffset());
+          window.scrollTo({ top: targetTop, behavior: prefersReduced ? 'auto' : 'smooth' });
         }
       });
     });
+
+    // Scroll-spy ringan agar underline hitam otomatis mengikuti section aktif saat di-scroll
+    if (this._scrollSpyHandler) {
+      window.removeEventListener('scroll', this._scrollSpyHandler);
+    }
+    this._scrollSpyHandler = () => {
+      if (!document.getElementById('lp-hero')) {
+        window.removeEventListener('scroll', this._scrollSpyHandler);
+        this._scrollSpyHandler = null;
+        return;
+      }
+      if (Date.now() < clickLockUntil) return;
+
+      const offset = getHeaderOffset() + 40;
+      const scrollPos = window.scrollY + offset;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+
+      let currentId = sectionIds[0] || 'lp-hero';
+      if (atBottom && sectionIds.length > 0) {
+        currentId = sectionIds[sectionIds.length - 1];
+      } else {
+        for (const id of sectionIds) {
+          const el = document.getElementById(id);
+          if (el && el.offsetTop <= scrollPos) {
+            currentId = id;
+          }
+        }
+      }
+      setActiveNav(currentId);
+    };
+    window.addEventListener('scroll', this._scrollSpyHandler, { passive: true });
 
     // 2. Pill Bar Kalkulator Skor BR-04
     const calcForm = document.getElementById('lp-calc-form');
