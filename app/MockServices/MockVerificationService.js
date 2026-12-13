@@ -78,8 +78,11 @@ export class MockVerificationService {
    * 3. INCOMPLETE_DATA
    * 4. LOW_SCORE
    */
-  static getVerificationQueue(tab = 'all') {
-    const all = MockApplicantService.getAllApplicants();
+  static getVerificationQueue(tab = 'all', batchId = 'all') {
+    let all = MockApplicantService.getAllApplicants();
+    if (batchId && batchId !== 'all') {
+      all = all.filter(a => a.batch_id === batchId);
+    }
     let queue = [];
 
     if (tab === 'all') {

@@ -6,6 +6,7 @@
 
 import { MockVerificationService } from '../../../app/MockServices/MockVerificationService.js';
 import { MockApplicantService } from '../../../app/MockServices/MockApplicantService.js';
+import { FuzzyAnalysisEngine } from '../../../app/Services/FuzzyAnalysisEngine.js';
 import { StatusBadge } from '../components/StatusBadge.js';
 import { ScoreIndicator } from '../components/ScoreIndicator.js';
 import { Modals } from '../components/Modals.js';
@@ -14,10 +15,23 @@ import { VerificationTour } from '../components/VerificationTour.js';
 
 export class VerificationPage {
   static currentTab = 'all';
+  static currentBatch = 'all';
 
   static render() {
-    const queue = MockVerificationService.getVerificationQueue(this.currentTab);
-    const allApplicants = MockApplicantService.getAllApplicants();
+    const batches = MockApplicantService.getAllBatches();
+    const latestBatchId = batches[0]?.id || null;
+    const batchMap = new Map(batches.map(b => [b.id, b]));
+
+    // Reset filter batch jika batch terpilih sudah tidak ada (mis. setelah reset simulasi)
+    if (this.currentBatch !== 'all' && !batchMap.has(this.currentBatch)) {
+      this.currentBatch = 'all';
+    }
+
+    const queue = MockVerificationService.getVerificationQueue(this.currentTab, this.currentBatch);
+    const allApplicantsRaw = MockApplicantService.getAllApplicants();
+    const allApplicants = this.currentBatch === 'all'
+      ? allApplicantsRaw
+      : allApplicantsRaw.filter(a => a.batch_id === this.currentBatch);
 
     const countAll = allApplicants.filter(a => a.status === 'flagged').length;
     const countDup = allApplicants.filter(a =>
@@ -45,17 +59,24 @@ export class VerificationPage {
         const duplicatePartner = item.duplicate_with_id
           ? MockApplicantService.getApplicantById(item.duplicate_with_id)?.applicant
           : null;
+        const itemBatch = batchMap.get(item.batch_id);
+        const isNewestBatch = latestBatchId && item.batch_id === latestBatchId;
+        const esc = FuzzyAnalysisEngine.escapeHtml;
+        const batchLabel = itemBatch?.file_name || item.batch_id || '';
 
         return `
           <tr>
             <td>
-              <div class="dash-person-name">${item.nama}</div>
+              <div class="dash-person-name" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span>${esc(item.nama)}</span>
+                ${isNewestBatch ? '<span class="vr-new-badge">Baru</span>' : ''}
+              </div>
               <div class="dash-person-meta">
                 <span class="dash-nik-mono">${MockApplicantService.maskNik(item.nik)}</span>
                 <span class="dash-dot" aria-hidden="true"></span>
-                <span>RT ${item.rt} / RW ${item.rw}</span>
+                <span>RT ${esc(item.rt)} / RW ${esc(item.rw)}</span>
               </div>
-              <div class="vr-source">Sumber: ${item.sumber_data || 'Usulan RT'}</div>
+              <div class="vr-source">Sumber: ${esc(item.sumber_data || 'Usulan RT')}${batchLabel ? ` &middot; ${esc(batchLabel)}` : ''}</div>
             </td>
             <td>
               <div class="dash-flag-stack">
@@ -136,6 +157,14 @@ export class VerificationPage {
           </div>
 
           <div class="vr-toolbar-right">
+            <select id="vr-batch-filter" class="vr-batch-select" aria-label="Filter berdasarkan batch unggahan">
+              <option value="all" ${this.currentBatch === 'all' ? 'selected' : ''}>Semua Batch</option>
+              ${batches.map((b, idx) => `
+                <option value="${FuzzyAnalysisEngine.escapeHtml(b.id)}" ${this.currentBatch === b.id ? 'selected' : ''}>
+                  ${FuzzyAnalysisEngine.escapeHtml(b.name)}${idx === 0 ? ' (Terbaru)' : ''}
+                </option>
+              `).join('')}
+            </select>
             <div class="vr-queue-counter">
               Antrean aktif: <strong>${queue.length}</strong> kasus
             </div>
@@ -178,6 +207,15 @@ export class VerificationPage {
         triggerUpdate();
       });
     });
+
+    // Batch filter dropdown
+    const batchSelect = document.getElementById('vr-batch-filter');
+    if (batchSelect) {
+      batchSelect.addEventListener('change', (e) => {
+        this.currentBatch = e.target.value;
+        triggerUpdate();
+      });
+    }
 
     // Detail button
     document.querySelectorAll('.btn-row-detail').forEach(btn => {

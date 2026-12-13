@@ -11,8 +11,86 @@ import { FuzzyAnalysisEngine } from '../Services/FuzzyAnalysisEngine.js';
 import { SupabaseClient } from '../Services/SupabaseClient.js';
 
 export class MockUploadService {
+  static _xlsxModule = null;
+
   static getCsvTemplate() {
     return MOCK_CSV_TEMPLATE;
+  }
+
+  /**
+   * Lazy-load SheetJS ESM hanya saat dibutuhkan untuk membaca file .xlsx
+   */
+  static async loadXlsxLib() {
+    if (!this._xlsxModule) {
+      this._xlsxModule = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+    }
+    return this._xlsxModule;
+  }
+
+  /**
+   * Ekstrak teks CSV asli dari berkas .csv atau .xlsx (Sheet 1).
+   * Tidak pernah fallback ke template agar file acak selalu ditolak oleh validasi skema.
+   */
+  static async extractTabularText(file) {
+    if (!file) throw new Error('Berkas tidak ditemukan.');
+    const fileName = String(file.name || '').toLowerCase();
+
+    if (fileName.endsWith('.csv')) {
+      if (typeof file.text !== 'function') {
+        throw new Error('Browser tidak mendukung pembacaan berkas CSV.');
+      }
+      const txt = await file.text();
+      if (!txt || !txt.trim()) {
+        throw new Error('File CSV kosong dan tidak dapat diproses.');
+      }
+      return txt;
+    }
+
+    if (fileName.endsWith('.xlsx')) {
+      if (typeof file.arrayBuffer !== 'function') {
+        throw new Error('Browser tidak mendukung pembacaan berkas XLSX.');
+      }
+      const buffer = await file.arrayBuffer();
+      const XLSX = await this.loadXlsxLib();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const firstSheetName = workbook.SheetNames && workbook.SheetNames[0];
+      if (!firstSheetName) {
+        throw new Error('File XLSX tidak memiliki lembar kerja (sheet) yang dapat dibaca.');
+      }
+      const sheet = workbook.Sheets[firstSheetName];
+      const csvText = XLSX.utils.sheet_to_csv(sheet, { blankrows: false });
+      if (!csvText || !csvText.trim()) {
+        throw new Error('Sheet pertama pada file XLSX kosong.');
+      }
+      return csvText;
+    }
+
+    throw new Error('Format file tidak didukung. Harap gunakan format .csv atau .xlsx (SRS 4.1).');
+  }
+
+  /** Split satu baris CSV dengan menghormati tanda kutip (RFC 4180) */
+  static splitCsvLine(line, delimiter = ',') {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
   }
 
   static downloadCsvTemplate() {
@@ -49,7 +127,7 @@ export class MockUploadService {
     // Auto-detect delimiter (koma atau titik koma)
     const headerLine = lines[0];
     const delimiter = headerLine.includes(';') ? ';' : ',';
-    const rawHeaders = headerLine.split(delimiter).map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    const rawHeaders = this.splitCsvLine(headerLine, delimiter).map(h => h.replace(/^["']|["']$/g, '').toLowerCase());
 
     // Validasi kolom wajib (SRS 4.2)
     const requiredColumns = ['nik', 'nama', 'alamat', 'rt', 'rw', 'pendapatan_bulanan', 'jumlah_tanggungan', 'kondisi_rumah'];
@@ -67,7 +145,7 @@ export class MockUploadService {
     const maxPreview = Math.min(6, lines.length);
 
     for (let i = 1; i < maxPreview; i++) {
-      const values = lines[i].split(delimiter).map(v => v.trim().replace(/^["']|["']$/g, ''));
+      const values = this.splitCsvLine(lines[i], delimiter).map(v => v.replace(/^["']|["']$/g, ''));
       const rowObj = {};
       rawHeaders.forEach((col, idx) => {
         rowObj[col] = values[idx] || '';
@@ -132,11 +210,11 @@ export class MockUploadService {
       throw new Error('Ukuran file melebihi batas maksimal 5 MB (SRS 4.1).');
     }
 
-    // Baca konten CSV asli jika tersedia, fallback ke template untuk simulasi XLSX/test
-    let rawCsvText = MOCK_CSV_TEMPLATE;
-    if (file && typeof file.text === 'function' && file.name?.toLowerCase().endsWith('.csv')) {
-      const txt = await file.text();
-      if (txt && txt.trim()) rawCsvText = txt;
+    // Ekstrak konten asli dari .csv atau .xlsx tanpa fallback template
+    const rawCsvText = await this.extractTabularText(file);
+    const schemaCheck = this.parsePreview(rawCsvText);
+    if (!schemaCheck.isValid) {
+      throw new Error(schemaCheck.error || 'Format kolom berkas tidak sesuai skema SRS 4.2.');
     }
 
     const parsedAll = this.parseAllRows(rawCsvText);
@@ -212,11 +290,11 @@ export class MockUploadService {
     const lines = String(content || '').trim().split(/\r?\n/).filter(l => l.trim().length > 0);
     if (lines.length < 2) return { headers: [], rows: [], totalRows: 0 };
     const delimiter = lines[0].includes(';') ? ';' : ',';
-    const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    const headers = this.splitCsvLine(lines[0], delimiter).map(h => h.replace(/^["']|["']$/g, '').toLowerCase());
     const maxRows = Math.min(lines.length, 5001);
     const rows = [];
     for (let i = 1; i < maxRows; i++) {
-      const vals = lines[i].split(delimiter).map(v => FuzzyAnalysisEngine.sanitizeCell(v));
+      const vals = this.splitCsvLine(lines[i], delimiter).map(v => FuzzyAnalysisEngine.sanitizeCell(v));
       const obj = {};
       headers.forEach((h, idx) => { obj[h] = vals[idx] || ''; });
       rows.push(obj);

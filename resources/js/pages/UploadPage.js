@@ -7,10 +7,12 @@
 import { MockUploadService } from '../../../app/MockServices/MockUploadService.js';
 import { FuzzyAnalysisEngine } from '../../../app/Services/FuzzyAnalysisEngine.js';
 import { Toast } from '../components/Toast.js';
+import { VerificationPage } from './VerificationPage.js';
 
 export class UploadPage {
   static selectedFile = null;
   static filePreviewData = null;
+  static lastBatchId = null;
 
   static render() {
     const requiredColumns = [
@@ -161,7 +163,7 @@ export class UploadPage {
 
               <div class="up-summary-actions">
                 <a href="#/dashboard" class="ref-seg-btn ref-seg-sm">Menuju Dashboard</a>
-                <a href="#/verification" class="ref-seg-btn is-primary ref-seg-sm">
+                <a href="#/verification" id="btn-go-verify-batch" class="ref-seg-btn is-primary ref-seg-sm">
                   Mulai Verifikasi Data Flagged
                 </a>
               </div>
@@ -254,12 +256,20 @@ export class UploadPage {
         return;
       }
 
-      // Parse real CSV content if .csv, fallback to template for .xlsx preview
-      let csvContent = MockUploadService.getCsvTemplate();
-      if (file.name.toLowerCase().endsWith('.csv') && typeof file.text === 'function') {
-        const txt = await file.text();
-        if (txt && txt.trim()) csvContent = txt;
+      // Ekstrak isi asli dari .csv atau .xlsx tanpa fallback template
+      let csvContent = '';
+      try {
+        csvContent = await MockUploadService.extractTabularText(file);
+      } catch (err) {
+        this.selectedFile = null;
+        fileInput.value = '';
+        selectedMeta.style.display = 'none';
+        previewCard.style.display = 'none';
+        dropzone.style.display = 'block';
+        Toast.danger(err.message || 'Gagal membaca berkas. Pastikan file CSV/XLSX valid.');
+        return;
       }
+
       const parsed = MockUploadService.parsePreview(csvContent);
       if (!parsed.isValid) {
         this.selectedFile = null;
@@ -267,7 +277,7 @@ export class UploadPage {
         selectedMeta.style.display = 'none';
         previewCard.style.display = 'none';
         dropzone.style.display = 'block';
-        Toast.danger(parsed.error || 'Format kolom CSV tidak valid.');
+        Toast.danger(parsed.error || 'Format kolom berkas tidak valid.');
         return;
       }
 
@@ -397,26 +407,44 @@ export class UploadPage {
 
         progressContainer.style.display = 'block';
 
-        const result = await MockUploadService.simulateUploadAndAnalysis(this.selectedFile, (progress) => {
-          progressBarInner.style.width = `${progress.percent}%`;
-          progressPercentText.textContent = `${progress.percent}%`;
-          progressStageText.textContent = progress.stageText;
-        });
+        try {
+          const result = await MockUploadService.simulateUploadAndAnalysis(this.selectedFile, (progress) => {
+            progressBarInner.style.width = `${progress.percent}%`;
+            progressPercentText.textContent = `${progress.percent}%`;
+            progressStageText.textContent = progress.stageText;
+          });
 
-        if (result) {
-          const elTotal = document.getElementById('summary-total');
-          const elImp = document.getElementById('summary-imported');
-          const elSkip = document.getElementById('summary-skipped');
-          const elFlag = document.getElementById('summary-flagged');
-          if (elTotal && result.totalRows != null) elTotal.textContent = result.totalRows;
-          if (elImp && result.importedRows != null) elImp.textContent = result.importedRows;
-          if (elSkip && result.skippedRows != null) elSkip.textContent = result.skippedRows;
-          if (elFlag && result.flaggedRows != null) elFlag.textContent = result.flaggedRows;
+          if (result) {
+            this.lastBatchId = result.batchId || null;
+            const elTotal = document.getElementById('summary-total');
+            const elImp = document.getElementById('summary-imported');
+            const elSkip = document.getElementById('summary-skipped');
+            const elFlag = document.getElementById('summary-flagged');
+            if (elTotal && result.totalRows != null) elTotal.textContent = result.totalRows;
+            if (elImp && result.importedRows != null) elImp.textContent = result.importedRows;
+            if (elSkip && result.skippedRows != null) elSkip.textContent = result.skippedRows;
+            if (elFlag && result.flaggedRows != null) elFlag.textContent = result.flaggedRows;
+          }
+
+          progressContainer.style.display = 'none';
+          successSummary.style.display = 'block';
+          Toast.success('Analisis berkas usulan warga selesai!');
+        } catch (err) {
+          progressContainer.style.display = 'none';
+          btnStart.disabled = false;
+          btnRemove.disabled = false;
+          Toast.danger(err.message || 'Gagal memproses berkas usulan.');
         }
+      });
+    }
 
-        progressContainer.style.display = 'none';
-        successSummary.style.display = 'block';
-        Toast.success('Analisis berkas usulan warga selesai!');
+    const btnGoVerify = document.getElementById('btn-go-verify-batch');
+    if (btnGoVerify) {
+      btnGoVerify.addEventListener('click', () => {
+        if (this.lastBatchId) {
+          VerificationPage.currentBatch = this.lastBatchId;
+          VerificationPage.currentTab = 'all';
+        }
       });
     }
   }

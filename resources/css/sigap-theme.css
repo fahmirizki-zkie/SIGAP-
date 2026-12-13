@@ -4074,7 +4074,44 @@ iconify-icon {
 .vr-toolbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vr-batch-select {
+  min-height: 36px;
+  max-width: 240px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #dbe4f2;
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.vr-batch-select:hover,
+.vr-batch-select:focus {
+  border-color: #1554c0;
+  background-color: #ffffff;
+}
+
+.vr-new-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1554c0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 
 .vr-guide-btn {

@@ -202,14 +202,15 @@ export class MockExportService {
           th { background-color: #0f172a; color: #ffffff; border: 1px solid #64748b; padding: 8px 6px; text-align: left; }
           .footer-sign { display: flex; justify-content: flex-end; margin-top: 30px; font-size: 12px; }
           .sign-box { text-align: center; width: 220px; }
+          .no-print { margin-bottom: 15px; background: #e0f2fe; padding: 10px 14px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
           @media print {
-            .no-print { display: none; }
+            .no-print { display: none !important; }
             body { margin: 15mm; }
           }
         </style>
       </head>
       <body>
-        <div class="no-print" style="margin-bottom: 15px; background: #e0f2fe; padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+        <div class="no-print">
           <span>Pratinjau cetak dokumen PDF resmi bansos SIGAP.</span>
           <button onclick="window.print()" style="background: #0f172a; color: white; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-weight: bold;">Cetak / Simpan PDF</button>
         </div>
