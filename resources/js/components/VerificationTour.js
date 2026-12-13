@@ -205,20 +205,41 @@ export class VerificationTour {
     spotlight.style.width = `${spotWidth}px`;
     spotlight.style.height = `${spotHeight}px`;
 
-    // Position popover cleanly below or above spotlight within viewport
+    // Smart 4-direction placement (below -> above -> left -> right) so popover never covers the spotlight
     popover.style.transform = 'none';
     const popRect = popover.getBoundingClientRect();
     const popW = popRect.width || 370;
     const popH = popRect.height || 220;
+    const gap = 14;
+    const margin = 16;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
 
-    let top = spotTop + spotHeight + 14;
-    if (top + popH > window.innerHeight - 16) {
-      top = Math.max(spotTop - popH - 14, 16);
-    }
+    const spaceBelow = vh - (spotTop + spotHeight) - margin;
+    const spaceAbove = spotTop - margin;
+    const spaceLeft = spotLeft - margin;
+    const spaceRight = vw - (spotLeft + spotWidth) - margin;
 
-    let left = spotLeft;
-    if (left + popW > window.innerWidth - 16) {
-      left = Math.max(window.innerWidth - popW - 16, 16);
+    let top;
+    let left;
+
+    if (spaceBelow >= popH + gap) {
+      top = spotTop + spotHeight + gap;
+      left = Math.min(Math.max(spotLeft, margin), Math.max(margin, vw - popW - margin));
+    } else if (spaceAbove >= popH + gap) {
+      top = spotTop - popH - gap;
+      left = Math.min(Math.max(spotLeft, margin), Math.max(margin, vw - popW - margin));
+    } else if (spaceLeft >= popW + gap) {
+      left = spotLeft - popW - gap;
+      top = Math.min(Math.max(spotTop, margin), Math.max(margin, vh - popH - margin));
+    } else if (spaceRight >= popW + gap) {
+      left = spotLeft + spotWidth + gap;
+      top = Math.min(Math.max(spotTop, margin), Math.max(margin, vh - popH - margin));
+    } else {
+      top = spaceBelow >= spaceAbove
+        ? Math.min(spotTop + spotHeight + gap, Math.max(margin, vh - popH - margin))
+        : margin;
+      left = Math.min(Math.max(spotLeft, margin), Math.max(margin, vw - popW - margin));
     }
 
     popover.style.top = `${top}px`;
