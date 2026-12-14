@@ -47,7 +47,7 @@ export class MockVerificationService {
       reason: reason || 'Verifikasi langsung oleh operator desa.',
       before,
       after,
-      created_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+      created_at: MockApplicantService.formatLocalTimestamp(new Date())
     };
 
     logs.unshift(newLog); // log terbaru paling atas
@@ -110,12 +110,22 @@ export class MockVerificationService {
       return 5;
     };
 
+    const batchOrder = new Map(
+      MockApplicantService.getAllBatches().map((b, idx) => [b.id, idx])
+    );
+
     queue.sort((a, b) => {
       const pA = priorityWeight(a);
       const pB = priorityWeight(b);
       if (pA !== pB) return pA - pB;
       // Jika prioritas sama, urutkan skor kemiripan tertinggi jika ada
-      return (b.similarity_score || 0) - (a.similarity_score || 0);
+      const simDiff = (b.similarity_score || 0) - (a.similarity_score || 0);
+      if (simDiff !== 0) return simDiff;
+      // Tie-breaker: batch paling baru tampil di paling atas
+      const bA = batchOrder.has(a.batch_id) ? batchOrder.get(a.batch_id) : 9999;
+      const bB = batchOrder.has(b.batch_id) ? batchOrder.get(b.batch_id) : 9999;
+      if (bA !== bB) return bA - bB;
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
     });
 
     return queue;
@@ -141,7 +151,7 @@ export class MockVerificationService {
     };
 
     target.status = 'deleted';
-    target.deleted_at = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    target.deleted_at = MockApplicantService.formatLocalTimestamp(new Date());
 
     applicants[index] = target;
     MockApplicantService.saveApplicants(applicants);
@@ -192,7 +202,7 @@ export class MockVerificationService {
     };
 
     target.status = 'approved';
-    target.approved_at = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    target.approved_at = MockApplicantService.formatLocalTimestamp(new Date());
 
     applicants[index] = target;
     MockApplicantService.saveApplicants(applicants);
@@ -288,7 +298,7 @@ export class MockVerificationService {
     // Tandai record duplikat sebagai 'merged'
     duplicateRecord.status = 'merged';
     duplicateRecord.merged_into_id = primaryId;
-    duplicateRecord.merged_at = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    duplicateRecord.merged_at = MockApplicantService.formatLocalTimestamp(new Date());
 
     applicants[primaryIndex] = primaryRecord;
     applicants[duplicateIndex] = duplicateRecord;

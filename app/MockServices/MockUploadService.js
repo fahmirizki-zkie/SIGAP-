@@ -240,7 +240,7 @@ export class MockUploadService {
       total_rows: parsedAll.totalRows,
       imported_rows: newApplicants.length,
       skipped_rows: skippedRows,
-      created_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      created_at: MockApplicantService.formatLocalTimestamp(new Date()),
       status: 'completed'
     };
     batches.unshift(newBatch);

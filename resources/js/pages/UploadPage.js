@@ -14,6 +14,7 @@ export class UploadPage {
   static selectedFile = null;
   static filePreviewData = null;
   static lastBatchId = null;
+  static lastBatchFlagged = 0;
 
   static render() {
     const requiredColumns = [
@@ -423,6 +424,10 @@ export class UploadPage {
 
           if (result) {
             this.lastBatchId = result.batchId || null;
+            this.lastBatchFlagged = Number(result.flaggedRows || 0);
+            // Reset filter Verifikasi ke Semua Batch agar tidak nyangkut di batch lama bila user pindah lewat Sidebar
+            VerificationPage.currentBatch = 'all';
+            VerificationPage.userPickedBatch = false;
             const elTotal = document.getElementById('summary-total');
             const elImp = document.getElementById('summary-imported');
             const elSkip = document.getElementById('summary-skipped');
@@ -500,8 +505,13 @@ export class UploadPage {
     const btnGoVerify = document.getElementById('btn-go-verify-batch');
     if (btnGoVerify) {
       btnGoVerify.addEventListener('click', () => {
-        if (this.lastBatchId) {
+        if (this.lastBatchId && this.lastBatchFlagged > 0) {
           VerificationPage.currentBatch = this.lastBatchId;
+          VerificationPage.userPickedBatch = false;
+          VerificationPage.currentTab = 'all';
+        } else {
+          VerificationPage.currentBatch = 'all';
+          VerificationPage.userPickedBatch = false;
           VerificationPage.currentTab = 'all';
         }
       });

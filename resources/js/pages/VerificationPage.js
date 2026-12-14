@@ -16,19 +16,36 @@ import { VerificationTour } from '../components/VerificationTour.js';
 export class VerificationPage {
   static currentTab = 'all';
   static currentBatch = 'all';
+  static userPickedBatch = false;
 
   static render() {
     const batches = MockApplicantService.getAllBatches();
-    const latestBatchId = batches[0]?.id || null;
+    const allApplicantsRaw = MockApplicantService.getAllApplicants();
     const batchMap = new Map(batches.map(b => [b.id, b]));
 
-    // Reset filter batch jika batch terpilih sudah tidak ada (mis. setelah reset simulasi)
+    // Cari batch paling baru yang benar-benar memiliki item di antrean Verifikasi (flagged/pending)
+    const activeQueueBatchIds = new Set(
+      allApplicantsRaw
+        .filter(a => a.status === 'flagged' || a.status === 'pending')
+        .map(a => a.batch_id)
+    );
+    const latestBatchId =
+      batches.find(b => activeQueueBatchIds.has(b.id))?.id || batches[0]?.id || null;
+
+    // Reset filter batch jika batch terpilih sudah tidak ada atau kosong saat bukan pilihan manual dropdown
     if (this.currentBatch !== 'all' && !batchMap.has(this.currentBatch)) {
+      this.currentBatch = 'all';
+      this.userPickedBatch = false;
+    } else if (
+      this.currentBatch !== 'all' &&
+      !this.userPickedBatch &&
+      !activeQueueBatchIds.has(this.currentBatch) &&
+      activeQueueBatchIds.size > 0
+    ) {
       this.currentBatch = 'all';
     }
 
     const queue = MockVerificationService.getVerificationQueue(this.currentTab, this.currentBatch);
-    const allApplicantsRaw = MockApplicantService.getAllApplicants();
     const allApplicants = this.currentBatch === 'all'
       ? allApplicantsRaw
       : allApplicantsRaw.filter(a => a.batch_id === this.currentBatch);
@@ -213,6 +230,7 @@ export class VerificationPage {
     if (batchSelect) {
       batchSelect.addEventListener('change', (e) => {
         this.currentBatch = e.target.value;
+        this.userPickedBatch = this.currentBatch !== 'all';
         triggerUpdate();
       });
     }

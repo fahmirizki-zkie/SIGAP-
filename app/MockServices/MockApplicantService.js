@@ -14,6 +14,21 @@ const STORAGE_KEY_BATCHES = 'sigap_batches_data';
 
 export class MockApplicantService {
   /**
+   * Format waktu ke zona lokal browser (YYYY-MM-DD HH:mm:ss, mis. WIB).
+   * String ISO UTC (mengandung T / Z / +00) dikonversi otomatis ke waktu lokal.
+   */
+  static formatLocalTimestamp(input = new Date()) {
+    if (!input) return '';
+    if (typeof input === 'string' && !/[TZ+]/i.test(input) && /^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/.test(input.trim())) {
+      return input.trim().substring(0, 19);
+    }
+    const d = input instanceof Date ? input : new Date(input);
+    if (Number.isNaN(d.getTime())) return String(input).replace('T', ' ').substring(0, 19);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  /**
    * Sinkronisasi awal dari Supabase PostgreSQL ke cache lokal (Hybrid Sync).
    * Otomatis dilewati saat dijalankan di Node unit test.
    */
@@ -30,7 +45,8 @@ export class MockApplicantService {
       if (Array.isArray(batches) && batches.length > 0) {
         const mappedBatches = batches.map(b => ({
           ...b,
-          name: b.name || b.file_name
+          name: b.name || b.file_name,
+          created_at: this.formatLocalTimestamp(b.created_at)
         }));
         localStorage.setItem(STORAGE_KEY_BATCHES, JSON.stringify(mappedBatches));
       }
@@ -58,7 +74,7 @@ export class MockApplicantService {
           ...l,
           before: l.before_data || l.before || {},
           after: l.after_data || l.after || {},
-          created_at: String(l.created_at || '').replace('T', ' ').substring(0, 19)
+          created_at: this.formatLocalTimestamp(l.created_at)
         }));
         localStorage.setItem('sigap_verification_logs', JSON.stringify(mappedLogs));
       }
@@ -97,7 +113,7 @@ export class MockApplicantService {
       duplicate_with_id: a.duplicate_with_id || null,
       status: a.status || 'pending',
       merged_into_id: a.merged_into_id || null,
-      deleted_at: a.deleted_at ? new Date(a.deleted_at.replace(' ', 'T') + 'Z').toISOString() : null
+      deleted_at: a.deleted_at ? new Date(String(a.deleted_at).replace(' ', 'T')).toISOString() : null
     };
   }
 
